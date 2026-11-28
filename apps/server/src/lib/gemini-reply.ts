@@ -80,7 +80,7 @@ export async function* streamGeminiReply({
       systemInstruction: system,
       maxOutputTokens,
       abortSignal: signal,
-      // Left out entirely when unset, so the chat request is unchanged.
+      // Left out entirely when unset, so the model's default thinking applies.
       ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
     },
   });

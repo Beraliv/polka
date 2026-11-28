@@ -61,6 +61,11 @@ An affordance (the icon, a menu entry) shows only when the list is known to work
 - A request never carries a provider the server reported as unavailable, when the list is known and not empty.
 - The availability route never exposes key values.
 
+## Known limits
+
+- **Gemini chat answers are capped at 4,096 tokens, and a very long answer is still cut off.** The chat request sets Gemini's thinking to LOW, as Explain does, so thinking no longer eats the cap. Before this, `gemini-4-carbon` at the model default used 2,600–3,100 thinking tokens on a 4,000-word essay prompt and stopped at 4,700–7,100 characters. At LOW, the same prompt used no thinking tokens and filled the cap at about 19,000 characters. The reader sees the `max_tokens` stop reason. Raising the cap is a cost and latency decision and is not made here.
+- **Claude chat has the same 4,096 cap** with no thinking setting, so a long answer can be cut off there too. This has not been measured.
+
 ## Not supported
 
 - Live updates when a key changes without a server restart.

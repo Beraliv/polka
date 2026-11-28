@@ -13,7 +13,7 @@ import {
 } from '@polka/shared';
 import { anthropicClient } from '../lib/anthropic-client.ts';
 import { geminiClient } from '../lib/gemini-client.ts';
-import { streamGeminiReply } from '../lib/gemini-reply.ts';
+import { streamGeminiReply, toGeminiThinkingLevel } from '../lib/gemini-reply.ts';
 import { providerUnavailableError, resolveAiProvider } from '../lib/ai-provider.ts';
 
 const SYSTEM_PROMPT =
@@ -214,6 +214,10 @@ export async function chatRoutes(app: FastifyInstance) {
                 system: SYSTEM_PROMPT,
                 messages,
                 maxOutputTokens: 4096,
+                // Thinking counts against the 4,096 cap. At the model default, a
+                // long answer was cut off after ~5,000 characters; at LOW the
+                // same answer fills about 19,000 before the cap, as Explain's does.
+                thinkingLevel: toGeminiThinkingLevel('LOW'),
                 signal: controller.signal,
               })
             : streamClaudeReply(

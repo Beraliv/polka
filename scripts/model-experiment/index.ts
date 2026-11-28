@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { AiProviderCode } from '../../packages/shared/src/index.ts';
 import { providerUnavailableError } from '../../apps/server/src/lib/ai-provider.ts';
 import { JUDGE_SETUPS, PROVIDER_SETUPS, type ModelCandidate } from './candidates.ts';
-import { EXPERIMENT_PASSAGES } from './passages.ts';
+import { EXPERIMENT_PASSAGES, type ExperimentPassage } from './passages.ts';
 import { runExplainCall, type ExplainCallResult } from './run-explanation.ts';
 import { judgePassage, type JudgeVerdict } from './judge.ts';
 import { isFailedCall, recommend, summariseModel, type ExperimentCall } from './analyse.ts';
@@ -130,6 +130,33 @@ async function runPassageCalls({
   return results;
 }
 
+// A judge reply that can't be read (cut off, or not the JSON asked for) leaves
+// only that passage unscored. The passage's paid answers are kept, and the
+// report lists the passage, so one bad reply doesn't waste the rest of the run.
+async function judgePassageOrNull({
+  options,
+  passage,
+  results,
+}: {
+  options: Options;
+  passage: ExperimentPassage;
+  results: ExplainCallResult[];
+}): Promise<JudgeVerdict[] | null> {
+  try {
+    return await judgePassage({
+      judge: JUDGE_SETUPS[options.judgeProvider],
+      judgeProvider: options.judgeProvider,
+      passage,
+      answers: results.map((result) => ({ text: isFailedCall(result) ? '' : result.text })),
+      seed: passage.id,
+    });
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    progress(`  passage ${passage.id} not judged: ${message}`);
+    return null;
+  }
+}
+
 async function main() {
   const options = parseOptions(process.argv.slice(2));
   const setup = PROVIDER_SETUPS[options.provider];
@@ -139,6 +166,7 @@ async function main() {
   const callsByCandidate = new Map<string, ExperimentCall[]>(
     setup.candidates.map((candidate) => [candidate.label, []]),
   );
+  const unjudgedPassageIds: number[] = [];
 
   progress(
     `Running ${setup.candidates.length} models on ${passages.length} passages; judge: ${describeJudge(options.judgeProvider)}`,
@@ -150,20 +178,18 @@ async function main() {
       passageId: passage.id,
       passageText: passage.text,
     });
-    const verdicts: JudgeVerdict[] = await judgePassage({
-      judge: JUDGE_SETUPS[options.judgeProvider],
-      judgeProvider: options.judgeProvider,
-      passage,
-      answers: results.map((result) => ({ text: isFailedCall(result) ? '' : result.text })),
-      seed: passage.id,
-    });
+    const verdicts = await judgePassageOrNull({ options, passage, results });
+    if (verdicts === null) {
+      unjudgedPassageIds.push(passage.id);
+    } else {
+      progress(`  passage ${passage.id} judged`);
+    }
     setup.candidates.forEach((candidate, index) => {
       callsByCandidate.get(candidate.label)!.push({
         result: results[index]!,
-        verdict: verdicts[index]!,
+        verdict: verdicts?.[index] ?? null,
       });
     });
-    progress(`  passage ${passage.id} judged`);
   }
 
   const summaries = setup.candidates.map((candidate) =>
@@ -174,6 +200,7 @@ async function main() {
     provider: options.provider,
     experimentDate: new Date().toISOString().slice(0, 10),
     passageCount: passages.length,
+    unjudgedPassageIds,
     judgeLabel: describeJudge(options.judgeProvider),
     appSetting: { model: setup.appSetting.model, setting: setup.appSetting.effortOrThinkingLevel },
     summaries,

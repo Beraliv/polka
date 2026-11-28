@@ -1,6 +1,7 @@
 import type {
   AiProviderCode,
   ChatStopReason,
+  ChatStreamEvent,
   ExplainRequest,
 } from '../../packages/shared/src/index.ts';
 import { anthropicClient } from '../../apps/server/src/lib/anthropic-client.ts';
@@ -30,6 +31,61 @@ export type ExplainCallResult = {
   thinkingTokens: number;
 };
 
+type ReplyStream = {
+  events: AsyncIterable<ChatStreamEvent>;
+  // Only valid once `events` is drained: Claude's usage comes from the final
+  // message, Gemini's is reported by its stream after the last text.
+  readUsage: () => Promise<GeminiUsage | null>;
+};
+
+// Starts the stream the way the route does, so the experiment sends the same
+// request. Each provider differs only here and in how it reports usage.
+function startReplyStream({
+  provider,
+  candidate,
+  prompt,
+}: {
+  provider: AiProviderCode;
+  candidate: ModelCandidate;
+  prompt: string;
+}): ReplyStream {
+  if (provider === 'claude') {
+    const stream = anthropicClient!.beta.messages.stream(
+      buildClaudeExplainParams({
+        prompt,
+        setup: { model: candidate.model, effort: candidate.effort ?? 'low' },
+      }),
+    );
+    return {
+      events: streamClaudeReply(stream),
+      readUsage: async () => {
+        const finalMessage = await stream.finalMessage();
+        // Claude reports no separate thinking tokens; its output count includes them.
+        return {
+          inputTokens: finalMessage.usage.input_tokens,
+          outputTokens: finalMessage.usage.output_tokens,
+          thinkingTokens: 0,
+        };
+      },
+    };
+  }
+
+  const reportedUsage: { value: GeminiUsage | null } = { value: null };
+  const events = streamGeminiReply({
+    client: geminiClient!,
+    system: EXPLAIN_SYSTEM_PROMPT,
+    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+    maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS,
+    model: candidate.model,
+    thinkingLevel: toGeminiThinkingLevel(candidate.thinkingLevel ?? 'LOW'),
+    signal: new AbortController().signal,
+    onUsage: (usage) => {
+      reportedUsage.value = usage;
+    },
+  });
+  return { events, readUsage: async () => reportedUsage.value };
+}
+
 // Runs one Explain call the way the route does: same prompt, cap, effort or
 // thinking level and, for Claude, the same fallbacks. The text is collected
 // from the same stream transform the route uses, so what is scored is what
@@ -43,7 +99,6 @@ export async function runExplainCall({
   candidate: ModelCandidate;
   request: ExplainRequest;
 }): Promise<ExplainCallResult> {
-  const prompt = buildExplainPrompt(request);
   const startedAt = performance.now();
   const result: ExplainCallResult = {
     text: '',
@@ -64,54 +119,25 @@ export async function runExplainCall({
   };
 
   try {
-    if (provider === 'claude') {
-      const stream = anthropicClient!.beta.messages.stream(
-        buildClaudeExplainParams({
-          prompt,
-          setup: { model: candidate.model, effort: candidate.effort ?? 'low' },
-        }),
-      );
-      for await (const event of streamClaudeReply(stream)) {
-        if (event.type === 'block_start' && event.block.type === 'text') {
-          collectText(event.block.text);
-        } else if (event.type === 'text_delta') {
-          collectText(event.text);
-        } else if (event.type === 'message_end') {
-          result.stopReason = event.stopReason;
-        }
+    const reply = startReplyStream({
+      provider,
+      candidate,
+      prompt: buildExplainPrompt(request),
+    });
+    for await (const event of reply.events) {
+      if (event.type === 'block_start' && event.block.type === 'text') {
+        collectText(event.block.text);
+      } else if (event.type === 'text_delta') {
+        collectText(event.text);
+      } else if (event.type === 'message_end') {
+        result.stopReason = event.stopReason;
       }
-      const finalMessage = await stream.finalMessage();
-      result.inputTokens = finalMessage.usage.input_tokens;
-      result.outputTokens = finalMessage.usage.output_tokens;
-    } else {
-      // Filled in by the stream's onUsage callback, after the last text.
-      const reportedUsage: { value: GeminiUsage | null } = { value: null };
-      const events = streamGeminiReply({
-        client: geminiClient!,
-        system: EXPLAIN_SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
-        maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS,
-        model: candidate.model,
-        thinkingLevel: toGeminiThinkingLevel(candidate.thinkingLevel ?? 'LOW'),
-        signal: new AbortController().signal,
-        onUsage: (usage) => {
-          reportedUsage.value = usage;
-        },
-      });
-      for await (const event of events) {
-        if (event.type === 'block_start' && event.block.type === 'text') {
-          collectText(event.block.text);
-        } else if (event.type === 'text_delta') {
-          collectText(event.text);
-        } else if (event.type === 'message_end') {
-          result.stopReason = event.stopReason;
-        }
-      }
-      if (reportedUsage.value) {
-        result.inputTokens = reportedUsage.value.inputTokens;
-        result.outputTokens = reportedUsage.value.outputTokens;
-        result.thinkingTokens = reportedUsage.value.thinkingTokens;
-      }
+    }
+    const usage = await reply.readUsage();
+    if (usage) {
+      result.inputTokens = usage.inputTokens;
+      result.outputTokens = usage.outputTokens;
+      result.thinkingTokens = usage.thinkingTokens;
     }
   } catch (caught) {
     result.errorMessage = caught instanceof Error ? caught.message : String(caught);

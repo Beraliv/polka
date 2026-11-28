@@ -12,27 +12,27 @@ The app already uses this model at this setting.
 
 ## Models setup
 
-| Model              | ID                  | Effort or thinking level |
-| ------------------ | ------------------- | ------------------------ |
-| Opus 5.5 (low)     | `claude-opus-5-5`   | low effort               |
-| Sonnet 5.5 (low)   | `claude-sonnet-5-5` | low effort               |
-| Haiku 5.5 (medium) | `claude-haiku-5-5`  | medium effort            |
+| Model | ID | Effort or thinking level |
+|---|---|---|
+| Opus 5.5 (low) | `claude-opus-5-5` | low effort |
+| Sonnet 5.5 (low) | `claude-sonnet-5-5` | low effort |
+| Haiku 5.5 (medium) | `claude-haiku-5-5` | medium effort |
 
 ## Experiment
 
 - **Date:** 2026-11-28
-- **Passages:** 10 passages from _Anna Karenina_, with fact keys (speaker, listener, scene, notable words), in `scripts/model-experiment/passages.ts`.
+- **Passages:** 10 passages from *Anna Karenina*, with fact keys (speaker, listener, scene, notable words), in `scripts/model-experiment/passages.ts`.
 - **Settings:** the Explain prompt, a 4,000-token output cap, and the effort or thinking level above, from `apps/server/src/lib/explain-settings.ts`. Answers are in English.
 - **Method:** one call per model per passage. The judge (`gemini-4-carbon`, low thinking) scores the answers blind: the answers are shuffled and labelled with letters, and the judge never sees which model wrote each one.
 - **Criteria:** correct speaker and scene, correct meaning of unusual words, and no spoilers.
 
 ## Results
 
-| Model              | Mean score (of 10) | Score range | Mean latency | Latency range | Mean input tokens | Mean output tokens | Mean thinking tokens | Wrong speaker or scene | Failed calls |
-| ------------------ | ------------------ | ----------- | ------------ | ------------- | ----------------- | ------------------ | -------------------- | ---------------------- | ------------ |
-| Opus 5.5 (low)     | 9.4                | 8–10        | 7.6 s        | 5.8 s–9.8 s   | 289               | 615                | 0                    | 0                      | 0            |
-| Sonnet 5.5 (low)   | 7.7                | 4–10        | 4.5 s        | 3.7 s–5.5 s   | 289               | 406                | 0                    | 2                      | 0            |
-| Haiku 5.5 (medium) | 5.7                | 2–9         | 6.9 s        | 5.7 s–8.3 s   | 289               | 1,170              | 0                    | 3                      | 0            |
+| Model | Mean score (of 10) | Score range | Mean latency | Latency range | Mean input tokens | Mean output tokens | Mean thinking tokens | Wrong speaker or scene | Failed calls |
+|---|---|---|---|---|---|---|---|---|---|
+| Opus 5.5 (low) | 9.6 | 8–10 | 7.0 s | 5.8 s–8.7 s | 289 | 593 | 0 | 0 | 0 |
+| Sonnet 5.5 (low) | 7.4 | 3–10 | 4.2 s | 3.6 s–5.8 s | 289 | 397 | 0 | 2 | 0 |
+| Haiku 5.5 (medium) | 6.2 | 4–10 | 6.9 s | 5.4 s–8.9 s | 289 | 1,219 | 0 | 3 | 0 |
 
 Scores are from the judge against the fact keys. A failed call counts as 0. Latency is the total time of one call.
 
@@ -40,11 +40,11 @@ Scores are from the judge against the fact keys. A failed call counts as 0. Late
 
 Standard paid tier, USD per 1M tokens. Thinking tokens are billed at the output rate.
 
-| Model              | Input | Output | Estimated cost per explanation | Upcoming cost per explanation |
-| ------------------ | ----- | ------ | ------------------------------ | ----------------------------- |
-| Opus 5.5 (low)     | $4.00 | $20.00 | $0.0135                        | —                             |
-| Sonnet 5.5 (low)   | $2.00 | $10.00 | $0.0046                        | —                             |
-| Haiku 5.5 (medium) | $0.10 | $0.50  | $0.0006                        | —                             |
+| Model | Input | Output | Estimated cost per explanation | Upcoming cost per explanation |
+|---|---|---|---|---|
+| Opus 5.5 (low) | $4.00 | $20.00 | $0.0130 | — |
+| Sonnet 5.5 (low) | $2.00 | $10.00 | $0.0045 | — |
+| Haiku 5.5 (medium) | $0.10 | $0.50 | $0.0006 | — |
 
 Estimates use the mean token counts above: input tokens × input price, plus (output + thinking tokens) × output price. They are not billing data.
 

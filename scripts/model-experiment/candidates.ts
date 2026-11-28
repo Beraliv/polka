@@ -4,12 +4,10 @@ import {
   EXPLAIN_GEMINI_SETUP,
 } from '../../apps/server/src/lib/explain-settings.ts';
 
-// Prices are USD per 1M tokens. A price with `from` applies from that date
-// (ISO), and the report shows it next to the current price.
+// Prices are USD per 1M tokens: the newest list price announced for each model.
 export type ModelPrice = {
   inputPerMillion: number;
   outputPerMillion: number;
-  from?: { date: string; inputPerMillion: number; outputPerMillion: number };
 };
 
 // A model setup the experiment runs. `effort` is Claude's output_config effort;
@@ -85,11 +83,8 @@ export const PROVIDER_SETUPS: Record<AiProviderCode, ProviderSetup> = {
         label: 'Gemini 4 Carbon (low)',
         model: 'gemini-4-carbon',
         thinkingLevel: 'LOW',
-        price: {
-          inputPerMillion: 2,
-          outputPerMillion: 10,
-          from: { date: '2026-12-01', inputPerMillion: 4, outputPerMillion: 20 },
-        },
+        // The price from December 2026, the newest one for planning.
+        price: { inputPerMillion: 4, outputPerMillion: 20 },
       },
       {
         label: 'Gemini 4 Hydrogen (low)',

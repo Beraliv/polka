@@ -10,7 +10,9 @@ export type JudgeVerdict = {
   wrongSpeakerOrScene: boolean;
 };
 
-const JUDGE_MAX_OUTPUT_TOKENS = 1500;
+// The cap counts thinking tokens too, so it must leave room for the JSON after
+// the model has reasoned; a cap that cuts the reply off makes the passage unjudged.
+const JUDGE_MAX_OUTPUT_TOKENS = 8000;
 
 // Seeded, so a re-run shows the same letters for the same passage.
 export function shuffleWithSeed<Item>(items: Item[], seed: number): Item[] {

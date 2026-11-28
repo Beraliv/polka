@@ -5,6 +5,7 @@ export type ReportInput = {
   provider: AiProviderCode;
   experimentDate: string;
   passageCount: number;
+  unjudgedPassageIds: number[];
   judgeLabel: string;
   appSetting: { model: string; setting: string };
   summaries: ModelSummary[];
@@ -95,22 +96,12 @@ function renderCost(summaries: ModelSummary[]): string[] {
   const lines = [
     'Standard paid tier, USD per 1M tokens. Thinking tokens are billed at the output rate.',
     '',
-    '| Model | Input | Output | Estimated cost per explanation | Upcoming cost per explanation |',
-    '|---|---|---|---|---|',
+    '| Model | Input | Output | Estimated cost per explanation |',
+    '|---|---|---|---|',
   ];
   for (const summary of summaries) {
-    const upcomingPrice = summary.price.from
-      ? ` (from ${summary.price.from.date}: ${formatPrice(summary.price.from.inputPerMillion)})`
-      : '';
-    const upcomingOutput = summary.price.from
-      ? ` (from ${summary.price.from.date}: ${formatPrice(summary.price.from.outputPerMillion)})`
-      : '';
-    const upcomingCost =
-      summary.upcomingCostPerExplanation === null
-        ? '—'
-        : formatDollars(summary.upcomingCostPerExplanation);
     lines.push(
-      `| ${summary.label} | ${formatPrice(summary.price.inputPerMillion)}${upcomingPrice} | ${formatPrice(summary.price.outputPerMillion)}${upcomingOutput} | ${formatDollars(summary.costPerExplanation)} | ${upcomingCost} |`,
+      `| ${summary.label} | ${formatPrice(summary.price.inputPerMillion)} | ${formatPrice(summary.price.outputPerMillion)} | ${formatDollars(summary.costPerExplanation)} |`,
     );
   }
   lines.push(
@@ -118,6 +109,15 @@ function renderCost(summaries: ModelSummary[]): string[] {
     'Estimates use the mean token counts above: input tokens × input price, plus (output + thinking tokens) × output price. They are not billing data.',
   );
   return lines;
+}
+
+function renderUnjudged(unjudgedPassageIds: number[]): string[] {
+  if (unjudgedPassageIds.length === 0) {
+    return [];
+  }
+  return [
+    `- **Not judged:** passage ${unjudgedPassageIds.join(', ')} ${unjudgedPassageIds.length === 1 ? 'was' : 'were'} not scored because the judge's reply could not be read. The answers are still counted for failures, cost and latency, but left out of the scores.`,
+  ];
 }
 
 export function renderReport(input: ReportInput): string {
@@ -141,6 +141,7 @@ export function renderReport(input: ReportInput): string {
     `- **Settings:** the Explain prompt, a 4,000-token output cap, and the effort or thinking level above, from \`apps/server/src/lib/explain-settings.ts\`. Answers are in English.`,
     `- **Method:** one call per model per passage. The judge (${input.judgeLabel}) scores the answers blind: the answers are shuffled and labelled with letters, and the judge never sees which model wrote each one.`,
     '- **Criteria:** correct speaker and scene, correct meaning of unusual words, and no spoilers.',
+    ...renderUnjudged(input.unjudgedPassageIds),
     '',
     '## Results',
     '',

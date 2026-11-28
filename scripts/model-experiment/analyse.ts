@@ -4,7 +4,8 @@ import type { ModelCandidate, ModelPrice } from './candidates.ts';
 
 export type ExperimentCall = {
   result: ExplainCallResult;
-  // Null only when the call failed before the judge could read it.
+  // Null when the judge could not score this passage. The call still counts
+  // in failures, cost and latency; it just has no score.
   verdict: JudgeVerdict | null;
 };
 
@@ -25,7 +26,6 @@ export type ModelSummary = {
   failedCalls: number;
   price: ModelPrice;
   costPerExplanation: number;
-  upcomingCostPerExplanation: number | null;
 };
 
 export type Recommendation = {
@@ -48,20 +48,17 @@ export function costPerExplanation({
   outputTokens,
   thinkingTokens,
   price,
-  when,
 }: {
   inputTokens: number;
   outputTokens: number;
   thinkingTokens: number;
   price: ModelPrice;
-  when: 'current' | 'upcoming';
 }): number {
-  const rates =
-    when === 'upcoming' && price.from
-      ? { input: price.from.inputPerMillion, output: price.from.outputPerMillion }
-      : { input: price.inputPerMillion, output: price.outputPerMillion };
   // Thinking tokens are billed at the output rate.
-  return (inputTokens * rates.input + (outputTokens + thinkingTokens) * rates.output) / 1_000_000;
+  return (
+    (inputTokens * price.inputPerMillion + (outputTokens + thinkingTokens) * price.outputPerMillion) /
+    1_000_000
+  );
 }
 
 export function summariseModel({
@@ -71,7 +68,10 @@ export function summariseModel({
   candidate: ModelCandidate;
   calls: ExperimentCall[];
 }): ModelSummary {
-  const scores = calls.map((call) => call.verdict?.score ?? 0);
+  // Unjudged passages are left out of the score rather than counted as 0: the
+  // judge never scored them, so a 0 would be a guess. Every model shares the
+  // same unjudged passages, so the comparison stays fair.
+  const scores = calls.flatMap((call) => (call.verdict ? [call.verdict.score] : []));
   const latencies = calls.map((call) => call.result.latencyMs);
   const meanInputTokens = meanOf(calls.map((call) => call.result.inputTokens));
   const meanOutputTokens = meanOf(calls.map((call) => call.result.outputTokens));
@@ -91,8 +91,8 @@ export function summariseModel({
     model: candidate.model,
     setting,
     meanScore: meanOf(scores),
-    minScore: Math.min(...scores),
-    maxScore: Math.max(...scores),
+    minScore: scores.length === 0 ? 0 : Math.min(...scores),
+    maxScore: scores.length === 0 ? 0 : Math.max(...scores),
     meanLatencyMs: meanOf(latencies),
     minLatencyMs: Math.min(...latencies),
     maxLatencyMs: Math.max(...latencies),
@@ -102,10 +102,7 @@ export function summariseModel({
     wrongSpeakerOrScene: calls.filter((call) => call.verdict?.wrongSpeakerOrScene).length,
     failedCalls: calls.filter((call) => isFailedCall(call.result)).length,
     price: candidate.price,
-    costPerExplanation: costPerExplanation({ ...tokenUsage, when: 'current' }),
-    upcomingCostPerExplanation: candidate.price.from
-      ? costPerExplanation({ ...tokenUsage, when: 'upcoming' })
-      : null,
+    costPerExplanation: costPerExplanation(tokenUsage),
   };
 }
 

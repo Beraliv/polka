@@ -52,7 +52,6 @@ function summary(overrides: Partial<ModelSummary>): ModelSummary {
     failedCalls: 0,
     price: { inputPerMillion: 2, outputPerMillion: 10 },
     costPerExplanation: 0.0012,
-    upcomingCostPerExplanation: null,
     ...overrides,
   };
 }
@@ -64,20 +63,8 @@ describe('costPerExplanation', () => {
       outputTokens: 100_000,
       thinkingTokens: 400_000,
       price: { inputPerMillion: 1, outputPerMillion: 10 },
-      when: 'current',
     });
     expect(cost).toBeCloseTo(1 + 5);
-  });
-
-  it('uses the scheduled price when asked for the upcoming cost', () => {
-    const price = {
-      inputPerMillion: 2,
-      outputPerMillion: 10,
-      from: { date: '2026-12-01', inputPerMillion: 4, outputPerMillion: 20 },
-    };
-    const usage = { inputTokens: 1_000_000, outputTokens: 1_000_000, thinkingTokens: 0, price };
-    expect(costPerExplanation({ ...usage, when: 'current' })).toBeCloseTo(12);
-    expect(costPerExplanation({ ...usage, when: 'upcoming' })).toBeCloseTo(24);
   });
 });
 
@@ -97,6 +84,29 @@ describe('summariseModel', () => {
       calls: [call({ wrongSpeakerOrScene: true }), call()],
     });
     expect(result.wrongSpeakerOrScene).toBe(1);
+  });
+});
+
+describe('summariseModel with unjudged passages', () => {
+  it('leaves an unjudged passage out of the score but still counts its failures', () => {
+    const summary = summariseModel({
+      candidate,
+      calls: [call({ score: 8 }), { ...call({ stopReason: 'max_tokens' }), verdict: null }],
+    });
+    expect(summary.meanScore).toBe(8);
+    expect(summary.minScore).toBe(8);
+    expect(summary.maxScore).toBe(8);
+    expect(summary.failedCalls).toBe(1);
+  });
+
+  it('reports zero scores when no passage was judged', () => {
+    const summary = summariseModel({
+      candidate,
+      calls: [{ ...call(), verdict: null }],
+    });
+    expect(summary.meanScore).toBe(0);
+    expect(summary.minScore).toBe(0);
+    expect(summary.maxScore).toBe(0);
   });
 });
 

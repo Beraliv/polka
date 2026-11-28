@@ -43,7 +43,9 @@ Detailed specs live in [`specs/`](specs/) and are part of these guidelines. Read
 
 ## Versioning
 
-- **Every commit that changes `apps/client` or `apps/server` must bump the `version` field in that app's `package.json`** (patch for fixes, minor for features), in the same commit. A change to `packages/shared` counts as a change to both apps.
+- **Each branch bumps the versions once.** The first branch commit that changes `apps/client` or `apps/server` (or `packages/shared`, which counts as both) bumps the `version` field of both apps' `package.json`. Later commits on the same branch leave the versions alone, however many changes stack up. Example: a branch with several stacked features goes `0.4.0` → `0.5.0`, not one bump per commit (`0.4.0` → `0.4.1` → `0.5.0` → `0.5.3`).
+- **Pick the bump by the branch as a whole:** minor if it adds a feature, patch if it only fixes. The two apps don't have to share a number.
+- **A branch that already bumped its versions is not bumped again**, even for new commits. Only a new branch, or a user request, starts another bump.
 
 ## Git
 

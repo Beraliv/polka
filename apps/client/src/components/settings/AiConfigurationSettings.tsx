@@ -30,49 +30,55 @@ export function AiConfigurationSettings() {
 
   return (
     <>
-      <section class="settings-group">
-        <h2 class="settings-group-title">{i18n('settings.providerGroupLabel')}</h2>
-        <ul class="settings-menu">
-          <li class="settings-menu-item">
-            <span>{i18n('settings.activeProviderLabel')}</span>
-            <Show
-              when={selectableProviders().length > 1}
-              fallback={<span class="settings-value">{providerName(effectiveProvider())}</span>}
-            >
-              <select
-                class="settings-select"
-                aria-label={i18n('settings.activeProviderLabel')}
-                onChange={(event) => {
-                  const code = event.currentTarget.value;
-                  if (isAiProviderCode(code)) {
-                    BookStore.saveAiProvider(code);
-                  }
-                }}
+      {/* Until the server answers, the provider isn't known, so naming one would be a guess. */}
+      <Show when={store.availableAiProviders !== null}>
+        <section class="settings-group">
+          <h2 class="settings-group-title">{i18n('settings.providerGroupLabel')}</h2>
+          <ul class="settings-menu">
+            <li class="settings-menu-item">
+              <span>{i18n('settings.activeProviderLabel')}</span>
+              <Show
+                when={selectableProviders().length > 1}
+                fallback={<span class="settings-value">{providerName(effectiveProvider())}</span>}
               >
-                <For each={selectableProviders()}>
-                  {(provider) => (
-                    <option value={provider.code} selected={effectiveProvider() === provider.code}>
-                      {provider.name}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </Show>
-          </li>
-          <li>
-            <a
-              class="settings-menu-item"
-              href={BILLING_PAGE_URLS[effectiveProvider()]}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>{i18n('settings.billingLinkLabel')}</span>
-              <ChevronRightIcon />
-            </a>
-          </li>
-        </ul>
-        <p class="field-hint">{i18n('settings.aiProviderHint')}</p>
-      </section>
+                <select
+                  class="settings-select"
+                  aria-label={i18n('settings.activeProviderLabel')}
+                  onChange={(event) => {
+                    const code = event.currentTarget.value;
+                    if (isAiProviderCode(code)) {
+                      BookStore.saveAiProvider(code);
+                    }
+                  }}
+                >
+                  <For each={selectableProviders()}>
+                    {(provider) => (
+                      <option
+                        value={provider.code}
+                        selected={effectiveProvider() === provider.code}
+                      >
+                        {provider.name}
+                      </option>
+                    )}
+                  </For>
+                </select>
+              </Show>
+            </li>
+            <li>
+              <a
+                class="settings-menu-item"
+                href={BILLING_PAGE_URLS[effectiveProvider()]}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{i18n('settings.billingLinkLabel')}</span>
+                <ChevronRightIcon />
+              </a>
+            </li>
+          </ul>
+          <p class="field-hint">{i18n('settings.aiProviderHint')}</p>
+        </section>
+      </Show>
 
       <section class="settings-group">
         <h2 class="settings-group-title">{i18n('settings.explanationGroupLabel')}</h2>

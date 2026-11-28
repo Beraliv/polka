@@ -369,7 +369,7 @@ async function main() {
     await page.getByText('ru', { exact: true }).waitFor();
     await capture({ page, name: 'HomePageWithNasNavigation' });
 
-    for (const settingsPath of ['', 'nas', 'ai-provider', 'explanation', 'developer']) {
+    for (const settingsPath of ['', 'nas', 'ai', 'developer']) {
       await page.goto(`${appUrl}/settings/${settingsPath}`);
       await page.locator('.page-title').waitFor();
       await capture({ page, name: `SettingsPage-${settingsPath || 'root'}` });

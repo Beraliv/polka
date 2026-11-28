@@ -3,8 +3,7 @@ import type { KeyWithoutPlaceholders } from '../i18n';
 import { store } from '../store/books.ts';
 import { NasConfigurationSettings } from '../components/settings/NasConfigurationSettings.tsx';
 import { DeveloperSettings } from '../components/settings/DeveloperSettings.tsx';
-import { AiProviderSettings } from '../components/settings/AiProviderSettings.tsx';
-import { ExplanationSettings } from '../components/settings/ExplanationSettings.tsx';
+import { AiConfigurationSettings } from '../components/settings/AiConfigurationSettings.tsx';
 
 interface SettingsNodeBase {
   id: string;
@@ -42,18 +41,10 @@ export const settingsRoot: SettingsGroupNode = {
     },
     {
       type: 'page',
-      id: 'ai-provider',
-      labelKey: 'settings.aiProviderLabel',
-      component: AiProviderSettings,
-      // A choice needs at least two providers; with fewer there is nothing to choose.
-      isAvailable: aiProviderCountAvailability(2),
-    },
-    {
-      type: 'page',
-      id: 'explanation',
-      labelKey: 'settings.explanationLabel',
-      component: ExplanationSettings,
-      // The language only matters to Explain, which needs an AI provider.
+      id: 'ai',
+      labelKey: 'settings.aiConfigurationLabel',
+      component: AiConfigurationSettings,
+      // Chat, Explain and their settings all need at least one AI provider.
       isAvailable: aiProviderCountAvailability(1),
     },
     {

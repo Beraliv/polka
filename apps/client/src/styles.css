@@ -775,17 +775,52 @@ h5.reader-section-title {
   color: var(--danger);
 }
 
-/* ---- Settings: explanation language ---- */
+/* ---- Settings: AI configuration ---- */
 
-.settings-option {
-  cursor: pointer;
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.settings-option input {
-  accent-color: var(--accent);
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
+.settings-group-title {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.settings-select {
+  min-width: 0;
+  max-width: 60%;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--surface2);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.settings-select:focus-visible {
+  border-color: var(--accent);
+}
+
+.settings-value {
+  color: var(--text-muted);
+  font-size: 0.95rem;
 }
 
 /* ---- Footnote references & popup ---- */
@@ -938,6 +973,9 @@ h5.reader-section-title {
   font-size: 0.95rem;
   text-decoration: none;
   transition: background 0.15s;
+  /* Rows are controls, not prose: a double-tap beside a dropdown must not select the label. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .settings-menu-item:hover {

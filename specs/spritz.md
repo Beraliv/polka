@@ -63,7 +63,7 @@ A paragraph or heading always ends a sentence.
 
 ### Pivot
 
-The pivot letter (the optimal recognition point) depends on the word's length, ignoring leading and trailing punctuation: a 1-letter word pivots on letter 1, 2–5 letters on letter 2, 6–9 on letter 3, 10–13 on letter 4, and longer words on letter 5. The word is laid out on a `1fr auto 1fr` grid, so the pivot stays on the centre line. Long words are scaled down to a minimum of half size, and tokens longer than about 28 characters are shortened in the middle for display only.
+The pivot letter (the optimal recognition point) depends on the word's length, ignoring leading and trailing punctuation: a 1-letter word pivots on letter 1, 2–5 letters on letter 2, 6–9 on letter 3, 10–13 on letter 4, and longer words on letter 5. The word is laid out on a `1fr auto 1fr` grid, so the pivot stays on the centre line. Each side of the pivot shows at most 14 characters: a longer side keeps the letters next to the pivot and ends in an ellipsis, so the displayed word never runs past the screen edge. The font size is capped by the phone width (`min(2.6rem, (100vw − 3rem) / (2 × 0.62 × longest side))`), so a long word is drawn smaller, and a short word keeps its full size. The stored word is unchanged; only its display is cut.
 
 ### Timing
 

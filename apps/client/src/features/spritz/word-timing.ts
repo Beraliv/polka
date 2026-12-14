@@ -2,11 +2,11 @@ export const SPRITZ_SPEED_PRESETS = [150, 200, 250, 300, 350, 400, 450] as const
 export const DEFAULT_SPRITZ_WORDS_PER_MINUTE = 300;
 
 const MILLISECONDS_PER_MINUTE = 60_000;
-// Letters per side of the pivot that fit at full size on a phone; longer words shrink.
-const MAX_SIDE_CHARACTERS = 11;
-const MIN_FONT_SCALE = 0.5;
-// Longer tokens (URLs, very long compounds) are shortened for display only.
-const MAX_DISPLAY_CHARACTERS = 28;
+// Each side of the pivot shows at most this many characters. A longer side keeps the
+// letters next to the pivot and an ellipsis at its outer end, so the word stays on screen.
+export const MAX_SIDE_CHARACTERS = 14;
+// Average glyph width in em for the reader's serif font, used to size the word to the screen.
+export const GLYPH_WIDTH_EM = 0.62;
 const LONG_WORD_LENGTH = 8;
 const MAX_LONG_WORD_MULTIPLIER = 1.5;
 const CLAUSE_PAUSE_MULTIPLIER = 1.3;
@@ -66,24 +66,33 @@ export function splitAtPivot(word: string): { before: string; pivot: string; aft
   };
 }
 
-// Scales the word so the longer side of the pivot fits, but never below half size.
-export function fontScaleForWord(word: string): number {
-  const { before, after } = splitAtPivot(word);
-  const longestSide = Math.max(Array.from(before).length, Array.from(after).length);
-  if (longestSide <= MAX_SIDE_CHARACTERS) {
-    return 1;
-  }
-  return Math.max(MIN_FONT_SCALE, MAX_SIDE_CHARACTERS / longestSide);
+// The word as shown: each side of the pivot is cut to MAX_SIDE_CHARACTERS for display only.
+export function displayPartsForWord(word: string): {
+  before: string;
+  pivot: string;
+  after: string;
+} {
+  const { before, pivot, after } = splitAtPivot(word);
+  return {
+    before: keepCharactersNearPivot(before, 'end'),
+    pivot,
+    after: keepCharactersNearPivot(after, 'start'),
+  };
 }
 
-export function shortenForDisplay(word: string): string {
-  const characters = Array.from(word);
-  if (characters.length <= MAX_DISPLAY_CHARACTERS) {
-    return word;
+function keepCharactersNearPivot(text: string, side: 'start' | 'end'): string {
+  const characters = Array.from(text);
+  if (characters.length <= MAX_SIDE_CHARACTERS) {
+    return text;
   }
-  const headLength = Math.ceil((MAX_DISPLAY_CHARACTERS - 1) / 2);
-  const tailLength = MAX_DISPLAY_CHARACTERS - 1 - headLength;
-  return `${characters.slice(0, headLength).join('')}…${characters.slice(-tailLength).join('')}`;
+  const keptLength = MAX_SIDE_CHARACTERS - 1;
+  return side === 'end'
+    ? `…${characters.slice(-keptLength).join('')}`
+    : `${characters.slice(0, keptLength).join('')}…`;
+}
+
+export function longestSideLength(parts: { before: string; after: string }): number {
+  return Math.max(Array.from(parts.before).length, Array.from(parts.after).length, 1);
 }
 
 function pauseMultiplier({

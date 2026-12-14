@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SPRITZ_WORDS_PER_MINUTE,
+  MAX_SIDE_CHARACTERS,
   SPRITZ_SPEED_PRESETS,
   delayForWord,
-  fontScaleForWord,
+  displayPartsForWord,
+  longestSideLength,
   pivotIndex,
-  shortenForDisplay,
   splitAtPivot,
 } from './word-timing.ts';
 
@@ -58,27 +59,24 @@ describe('splitAtPivot', () => {
   });
 });
 
-describe('fontScaleForWord', () => {
-  it('keeps short words at full size', () => {
-    expect(fontScaleForWord('house')).toBe(1);
+describe('displayPartsForWord', () => {
+  it('shows a short word whole', () => {
+    expect(displayPartsForWord('house')).toEqual({ before: 'h', pivot: 'o', after: 'use' });
   });
 
-  it('shrinks long words, but not below half size', () => {
-    expect(fontScaleForWord('antidisestablishmentarianism')).toBe(0.5);
-    expect(fontScaleForWord('antidisestablishment')).toBeCloseTo(11 / 15, 3);
-  });
-});
+  it('keeps the letters next to the pivot and ellipsises the outer end of a long side', () => {
+    const parts = displayPartsForWord('ивановско-штраусовско-ренановское');
 
-describe('shortenForDisplay', () => {
-  it('leaves short words as they are', () => {
-    expect(shortenForDisplay('house')).toBe('house');
+    expect(parts.pivot).toBe('о');
+    expect(Array.from(parts.before)).toHaveLength(4);
+    expect(Array.from(parts.after)).toHaveLength(MAX_SIDE_CHARACTERS);
+    expect(parts.after.endsWith('…')).toBe(true);
   });
 
-  it('shortens a long token in the middle, to the display limit', () => {
-    const shortened = shortenForDisplay('https://example.com/a/very/long/path/that/keeps/going');
-
-    expect(Array.from(shortened)).toHaveLength(28);
-    expect(shortened).toContain('…');
+  it('never leaves a side longer than the limit', () => {
+    expect(longestSideLength(displayPartsForWord('антидисестаблишментаризм'))).toBeLessThanOrEqual(
+      MAX_SIDE_CHARACTERS,
+    );
   });
 });
 

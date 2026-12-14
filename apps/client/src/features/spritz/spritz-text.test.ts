@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SectionItem } from '../../lib/book/types.ts';
-import { buildSpritzText, isSentenceEnd, sentenceStartAtOrBefore } from './spritz-text.ts';
+import {
+  buildSpritzText,
+  isSentenceEnd,
+  sentenceStartAtOrBefore,
+  startWordNear,
+} from './spritz-text.ts';
 
 describe('isSentenceEnd', () => {
   it.each([
@@ -93,5 +98,15 @@ describe('buildSpritzText', () => {
 
   it('records the first word of each section', () => {
     expect(buildSpritzText({ sections }).sectionWordStarts).toEqual([0, 14]);
+  });
+});
+
+describe('startWordNear', () => {
+  it('starts at the sentence the word belongs to when it begins close by', () => {
+    expect(startWordNear({ sentenceStarts: [0, 10], wordIndex: 14, maxWordsBack: 25 })).toBe(10);
+  });
+
+  it('starts at the word itself when its sentence began too long ago', () => {
+    expect(startWordNear({ sentenceStarts: [0], wordIndex: 40, maxWordsBack: 25 })).toBe(40);
   });
 });

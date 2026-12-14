@@ -18,6 +18,13 @@ export const FEATURES: FeatureDefinition[] = [
         })),
       ),
     },
+    readerAction: {
+      component: lazy(() =>
+        import('./spritz/SpritzReaderAction.tsx').then((module) => ({
+          default: module.SpritzReaderAction,
+        })),
+      ),
+    },
   },
 ];
 

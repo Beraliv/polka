@@ -24,6 +24,8 @@ import { saveProgress, resolveBestProgress, progressFraction } from '../lib/prog
 import { BookFilesDB } from '../lib/polka-db.ts';
 import { createSelectionManager } from '../lib/create-selection-manager.ts';
 import { createExplanationManager } from '../lib/create-explanation-manager.ts';
+import { FEATURES, isFeatureEnabled } from '../features/registry.ts';
+import type { ReaderFeatureContext } from '../features/types.ts';
 import {
   isAnyAiProviderAvailable,
   resolveEffectiveAiProvider,
@@ -510,8 +512,13 @@ export function ReaderPage() {
 
   // Page-turn overlays sit over the page, so neither gestures nor keys may
   // turn the page underneath them.
+  // Optional features claim the screen while their own overlay is open (see
+  // features/types.ts). A claim blocks page turns and leaves Escape to the feature.
+  const [claimedOverlayCount, setClaimedOverlayCount] = createSignal(0);
   const isOverlayOpen = () =>
-    Boolean(activeNoteId() || fullscreenImageId() || tocOpen() || explanationManager.explanation());
+    Boolean(
+      activeNoteId() || fullscreenImageId() || tocOpen() || explanationManager.explanation(),
+    ) || claimedOverlayCount() > 0;
 
   // Reports whether a selection was open, so a gesture that only closed it
   // doesn't also turn the page.
@@ -771,7 +778,7 @@ export function ReaderPage() {
         }
         event.preventDefault();
         prevPage();
-      } else if (event.key === 'Escape') {
+      } else if (event.key === 'Escape' && claimedOverlayCount() === 0) {
         if (fullscreenImageId()) {
           setFullscreenImageId(null);
         } else if (activeNoteId()) {
@@ -880,6 +887,29 @@ export function ReaderPage() {
   const currentPage = () => localPages()[pageIdx()] ?? [];
   const secondPage = () => localPages()[pageIdx() + 1] ?? [];
   const total = () => localPages().length;
+
+  // What an optional feature may use from this page; see features/types.ts.
+  const readerFeatureContext: ReaderFeatureContext = {
+    bookId,
+    sections: () => store.sections[bookId] ?? [],
+    pages: () => localPages(),
+    sectionStartPageIndexes: () => sectionStartPageIndexes(),
+    pageIndex: () => pageIdx(),
+    goToPage: (pageIndex) => setPageIdx(clampPageIndex(pageIndex, total())),
+    isReady: () => ready(),
+    claimOverlay: () => {
+      setClaimedOverlayCount((count) => count + 1);
+      let isReleased = false;
+      return () => {
+        if (!isReleased) {
+          isReleased = true;
+          setClaimedOverlayCount((count) => count - 1);
+        }
+      };
+    },
+  };
+  const readerActionFeatures = () =>
+    FEATURES.filter((feature) => feature.readerAction && isFeatureEnabled(feature.id) === true);
   const lastVisiblePageNumber = () => Math.min(pageIdx() + pageStep(), total());
   const pageRangeLabel = () => {
     const firstPageNumber = pageIdx() + 1;
@@ -915,6 +945,11 @@ export function ReaderPage() {
         >
           <TocIcon />
         </button>
+        <For each={readerActionFeatures()}>
+          {(feature) => (
+            <Dynamic component={feature.readerAction!.component} context={readerFeatureContext} />
+          )}
+        </For>
       </div>
 
       <div

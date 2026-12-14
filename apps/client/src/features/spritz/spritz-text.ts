@@ -70,6 +70,21 @@ export function sentenceStartAtOrBefore({
   return answer;
 }
 
+// Where a Spritz session should start: the sentence the word belongs to, so a reader
+// doesn't begin mid-sentence, but only when that sentence begins close by.
+export function startWordNear({
+  sentenceStarts,
+  wordIndex,
+  maxWordsBack,
+}: {
+  sentenceStarts: number[];
+  wordIndex: number;
+  maxWordsBack: number;
+}): number {
+  const sentenceStart = sentenceStartAtOrBefore({ sentenceStarts, wordIndex });
+  return wordIndex - sentenceStart <= maxWordsBack ? sentenceStart : wordIndex;
+}
+
 function wordsOfBlock(paragraph: Paragraph): string[] {
   return spritzWordTexts(tokenize(paragraph));
 }

@@ -1,3 +1,4 @@
+import { lazy } from 'solid-js';
 import type { FeatureId } from '@polka/shared';
 import { store } from '../store/books.ts';
 import type { FeatureDefinition } from './types.ts';
@@ -5,7 +6,20 @@ import type { FeatureDefinition } from './types.ts';
 // Each optional feature is registered here once. Its components are loaded with
 // lazy() by the feature's own module, so its code is fetched only when the
 // feature is on and rendered.
-export const FEATURES: FeatureDefinition[] = [];
+export const FEATURES: FeatureDefinition[] = [
+  {
+    id: 'spritz',
+    settingsPage: {
+      id: 'reading',
+      labelKey: 'settings.readingLabel',
+      component: lazy(() =>
+        import('./spritz/ReadingSettings.tsx').then((module) => ({
+          default: module.ReadingSettings,
+        })),
+      ),
+    },
+  },
+];
 
 /**
  * Whether the server has a feature switched on. Null while the server's list is

@@ -63,6 +63,7 @@ export const en = {
     nextPage: 'Next page',
     previousPage: 'Previous page',
     searchInWebTooltip: 'Search in Web',
+    spritzTooltip: 'Spritz reading mode',
     tocTitle: 'Contents',
     tocTooltip: 'Table of contents',
   },
@@ -102,6 +103,11 @@ export const en = {
     portLabel: 'Port',
     portPlaceholder: '445',
     providerGroupLabel: 'Provider',
+    readingLabel: 'Reading',
+    spritzEnabledLabel: 'Spritz reading mode',
+    spritzGroupLabel: 'Spritz',
+    spritzHint:
+      'Shows one word at a time at a steady pace, for reading without turning pages. Open it from the reader header.',
     saveButton: 'Save',
     serverUrlHint:
       'Address of your self-hosted Polka server. Leave blank when the app is served from the same server.',
@@ -115,5 +121,17 @@ export const en = {
     title: 'Settings',
     usernameLabel: 'Username',
     usernamePlaceholder: 'username',
+  },
+  spritz: {
+    close: 'Close',
+    endOfBook: 'End of book',
+    faster: 'Faster',
+    nextSentence: 'Next sentence',
+    pageOfTotal: 'Page $page of $total',
+    pause: 'Pause',
+    play: 'Play',
+    previousSentence: 'Previous sentence',
+    slower: 'Slower',
+    speedValue: '$wpm wpm',
   },
 } as const;

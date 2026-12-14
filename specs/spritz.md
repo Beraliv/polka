@@ -13,7 +13,9 @@ Spritz (rapid serial visual presentation) shows one word at a time at a fixed pa
 | [`apps/client/src/features/spritz/page-word-map.ts`](../apps/client/src/features/spritz/page-word-map.ts) | Maps a word to the page that shows it, and back |
 | [`apps/client/src/features/spritz/words.ts`](../apps/client/src/features/spritz/words.ts) | Which tokens count as words |
 | [`apps/client/src/features/spritz/create-spritz-player.ts`](../apps/client/src/features/spritz/create-spritz-player.ts) | Solid adapter: visibility, wake lock, cleanup |
-| [`apps/client/src/features/spritz/SpritzReaderAction.tsx`](../apps/client/src/features/spritz/SpritzReaderAction.tsx) | The header icon and the overlay it opens |
+| [`apps/client/src/features/spritz/SpritzReaderAction.tsx`](../apps/client/src/features/spritz/SpritzReaderAction.tsx) | The header icon that opens a session |
+| [`apps/client/src/features/spritz/SpritzSession.tsx`](../apps/client/src/features/spritz/SpritzSession.tsx) | One open session: keys, page sync and the page claim; exists only while open |
+| [`apps/client/src/features/spritz/SpritzOverlay.tsx`](../apps/client/src/features/spritz/SpritzOverlay.tsx) | The overlay's layout (presentation only) |
 | [`apps/client/src/features/spritz/ReadingSettings.tsx`](../apps/client/src/features/spritz/ReadingSettings.tsx) | The Reading settings page with the Spritz switch |
 | [`apps/client/src/lib/book/tokenize.ts`](../apps/client/src/lib/book/tokenize.ts) | The tokenizer, shared with pagination |
 
@@ -23,7 +25,7 @@ The class and adapter split follows [JavaScript / TypeScript](javascript-typescr
 
 - **Setting:** Settings → Reading → Spritz → "Spritz reading mode", a switch, off by default. It is kept per device and is not synced.
 - **Icon:** with the setting on, the reader header shows a Spritz button next to the contents button. It is disabled until the book has loaded and when the book has no words.
-- **Start:** the icon opens the overlay **paused** on the first word of the current page. If a sentence starts within about 25 words before that word, the start moves back to it.
+- **Start:** the icon opens the overlay **paused** on the first word of the current page. If a sentence starts within about 25 words before that word, the start moves back to it, and the reader turns back to that sentence's page if it is on the previous one.
 - **Screen:** a full-screen overlay. One word is shown, with its pivot letter in the accent colour on a fixed centre line. Below it: a progress bar, "page x / y", and the controls.
 - **Controls:** previous sentence, play/pause, next sentence, a speed stepper, and close. Tapping the word also toggles play.
 - **Speed:** 150, 200, 250, 300, 350, 400 or 450 words per minute. The default is 300. A stored value outside these falls back to 300. A change applies from the next word.

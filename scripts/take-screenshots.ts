@@ -69,6 +69,9 @@ async function answerApiRequest(route: Route, serverVersion: string) {
   if (path === '/api/version') {
     return route.fulfill({ json: { version: serverVersion } });
   }
+  if (path === '/api/features') {
+    return route.fulfill({ json: { features: ['spritz'] } });
+  }
   if (path === '/api/ai-providers') {
     return route.fulfill({ json: { providers: ['claude', 'gemini'] } });
   }
@@ -359,6 +362,16 @@ async function main() {
 
     await openFootnoteOnCurrentOrLaterPage(page);
     await capture({ page, name: 'ReaderPageWithFootnote-fb2' });
+
+    // Spritz is off by default, so switch it on just for this screen.
+    await page.evaluate(() => localStorage.setItem('polka:spritz-enabled', 'true'));
+    await page.reload();
+    await page.locator('.reader-page-info').waitFor();
+    await page.getByRole('button', { name: 'Spritz reading mode' }).click();
+    await page.locator('.spritz-overlay').waitFor();
+    await capture({ page, name: 'ReaderPageWithSpritz-fb2' });
+    await page.keyboard.press('Escape');
+    await page.locator('.spritz-overlay').waitFor({ state: 'detached' });
     await page.keyboard.press('Escape');
 
     await page.goto(appUrl);
@@ -369,7 +382,7 @@ async function main() {
     await page.getByText('ru', { exact: true }).waitFor();
     await capture({ page, name: 'HomePageWithNasNavigation' });
 
-    for (const settingsPath of ['', 'nas', 'ai', 'developer']) {
+    for (const settingsPath of ['', 'nas', 'ai', 'reading', 'developer']) {
       await page.goto(`${appUrl}/settings/${settingsPath}`);
       await page.locator('.page-title').waitFor();
       await capture({ page, name: `SettingsPage-${settingsPath || 'root'}` });

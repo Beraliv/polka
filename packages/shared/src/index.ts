@@ -107,6 +107,21 @@ export type AiProvidersResponse = {
   providers: AiProviderCode[];
 };
 
+// Optional features switched on by the server's environment (see
+// specs/optional-features.md). The id is the environment variable's name in lower case.
+export const FEATURE_IDS = ['spritz'] as const;
+
+export type FeatureId = (typeof FEATURE_IDS)[number];
+
+export function isFeatureId(value: unknown): value is FeatureId {
+  return FEATURE_IDS.some((id) => id === value);
+}
+
+// `GET /api/features`: the optional features the server has switched on.
+export type FeaturesResponse = {
+  features: FeatureId[];
+};
+
 export type ChatRequest = {
   messages: ChatMessage[];
   // Optional so a client that predates the setting keeps getting Claude.

@@ -7,6 +7,7 @@ import {
   type AiProviderCode,
   type Book,
   type ExplanationLanguageCode,
+  type FeatureId,
   type SMBConfig,
   type SMBConfigSummary,
 } from '@polka/shared';
@@ -14,6 +15,7 @@ import type { SectionItem, TocEntry, Note } from '../lib/book';
 import { BookFilesDB, ProgressDB } from '../lib/polka-db.ts';
 import {
   fetchAiProviders,
+  fetchFeatures,
   fetchSMBConfig,
   saveSMBConfig as saveSMBConfigApi,
   deleteSMBConfig as deleteSMBConfigApi,
@@ -72,6 +74,8 @@ const [store, setStore] = createStore({
   // null until the server has answered. The Chat icon and the AI provider
   // setting depend on it. Never persisted, like smbStatus.
   availableAiProviders: null as AiProviderCode[] | null,
+  // Optional features the server has switched on; null until the server answers.
+  availableFeatures: null as FeatureId[] | null,
   sections: {} as Record<string, SectionItem[]>,
   toc: {} as Record<string, TocEntry[]>,
   notes: {} as Record<string, Record<string, Note>>,
@@ -219,6 +223,15 @@ export class BookStore {
       return;
     }
     setStore('availableAiProviders', providers);
+  }
+
+  static async loadFeatures(): Promise<void> {
+    const features = await fetchFeatures();
+    if (features === null) {
+      console.error('[loadFeatures] Failed to load optional features from server');
+      return;
+    }
+    setStore('availableFeatures', features);
   }
 
   static async loadSMBStatus(): Promise<void> {

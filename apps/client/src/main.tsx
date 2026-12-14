@@ -40,4 +40,5 @@ initProgress().then(() => {
   );
   void BookStore.loadSMBStatus();
   void BookStore.loadAiProviders();
+  void BookStore.loadFeatures();
 });

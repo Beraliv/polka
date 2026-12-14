@@ -8,6 +8,8 @@ Detailed specs live in [`specs/`](specs/) and are part of these guidelines. Read
 - [Chat](specs/chat.md), when changing the Chat page or when the Chat icon and the AI provider setting are offered: `HomePage.tsx`'s Chat icon, `ChatPage.tsx`, `ai-provider.ts`, `ai-providers` routes, `settings/tree.ts`, `AiConfigurationSettings.tsx`, or the availability state in `store/books.ts`
 - [Navigation](specs/navigation.md), when changing page turning: `page-navigation.ts`, `create-page-navigation.ts`, `PageNavigationButtons.tsx`, or the navigation wiring in `ReaderPage.tsx` (keys, swipes, margin taps, prev/next buttons)
 - [Model experiment](specs/model-experiment.md), when changing `scripts/model-experiment/`, `explain-settings.ts`, or the decision records `docs/claude-models.md` and `docs/gemini-models.md`
+- [Optional features](specs/optional-features.md), when changing how an optional feature is switched on: `apps/server/src/lib/features.ts`, `routes/features.ts`, `features/registry.ts`, `features/types.ts`, `fetchFeatures.ts`, or the feature wiring in `settings/tree.ts` and `ReaderPage.tsx`
+- [Spritz](specs/spritz.md), when changing the Spritz reading mode: `features/spritz/`, `tokenize.ts`, or its wiring in `ReaderPage.tsx` and the Reading settings page
 
 ## Philosophy
 

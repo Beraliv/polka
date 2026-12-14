@@ -12,6 +12,7 @@ services:
       ALLOWED_ORIGIN: "${ALLOWED_ORIGIN:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      SPRITZ: "${SPRITZ:-}"
     ports:
       - "${SERVER_PORT:-3001}:3001"
     volumes:

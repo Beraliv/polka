@@ -4,7 +4,12 @@ import { useNavigate, useParams } from '@solidjs/router';
 import { ChevronLeftIcon } from './ChevronLeftIcon.tsx';
 import { HeartIcon } from './HeartIcon.tsx';
 import { SettingsMenu } from './SettingsMenu.tsx';
-import { resolveSettingsPath, settingsNodePath, settingsRoot } from '../settings/tree.ts';
+import {
+  isSettingsNodeListed,
+  resolveSettingsPath,
+  settingsNodePath,
+  settingsRoot,
+} from '../settings/tree.ts';
 import { fetchServerVersion } from '../lib/api';
 import { i18n } from '../i18n';
 
@@ -32,6 +37,11 @@ export function SettingsPage() {
   const pageNode = createMemo(() => {
     const node = currentNode();
     return node.type === 'page' ? node : null;
+  });
+  // A page waits, empty, until its availability is known to be true.
+  const offeredPageNode = createMemo(() => {
+    const node = pageNode();
+    return node && isSettingsNodeListed(node) ? node : null;
   });
   const isRoot = () => (chain()?.length ?? 0) <= 1;
 
@@ -64,7 +74,9 @@ export function SettingsPage() {
         <Show when={groupNode()}>
           {(node) => <SettingsMenu node={node()} parentPath={settingsNodePath(resolvedChain())} />}
         </Show>
-        <Show when={pageNode()}>{(node) => <Dynamic component={node().component} />}</Show>
+        {/* A page's code is not loaded until its availability is confirmed, so an optional
+            feature's page isn't fetched while the server's list is still unknown. */}
+        <Show when={offeredPageNode()}>{(node) => <Dynamic component={node().component} />}</Show>
 
         <Show when={isRoot()}>
           <p class="app-version">

@@ -4,6 +4,7 @@ import { store } from '../store/books.ts';
 import { NasConfigurationSettings } from '../components/settings/NasConfigurationSettings.tsx';
 import { DeveloperSettings } from '../components/settings/DeveloperSettings.tsx';
 import { AiConfigurationSettings } from '../components/settings/AiConfigurationSettings.tsx';
+import { FEATURES, isFeatureEnabled } from '../features/registry.ts';
 
 interface SettingsNodeBase {
   id: string;
@@ -28,32 +29,50 @@ export interface SettingsPageNode extends SettingsNodeBase {
 
 export type SettingsNode = SettingsGroupNode | SettingsPageNode;
 
+const coreSettingsPages: SettingsNode[] = [
+  {
+    type: 'page',
+    id: 'nas',
+    labelKey: 'settings.nasConfigLabel',
+    component: NasConfigurationSettings,
+  },
+  {
+    type: 'page',
+    id: 'ai',
+    labelKey: 'settings.aiConfigurationLabel',
+    component: AiConfigurationSettings,
+    // Chat, Explain and their settings all need at least one AI provider.
+    isAvailable: aiProviderCountAvailability(1),
+  },
+  {
+    type: 'page',
+    id: 'developer',
+    labelKey: 'settings.developerLabel',
+    component: DeveloperSettings,
+  },
+];
+
+// Each optional feature with a settings page is listed while the server has it on.
+// Its code loads only when the page is opened, because its component is lazy.
+const featureSettingsPages: SettingsNode[] = FEATURES.flatMap((feature) =>
+  feature.settingsPage
+    ? [
+        {
+          type: 'page' as const,
+          id: feature.settingsPage.id,
+          labelKey: feature.settingsPage.labelKey,
+          component: feature.settingsPage.component,
+          isAvailable: () => isFeatureEnabled(feature.id),
+        },
+      ]
+    : [],
+);
+
 export const settingsRoot: SettingsGroupNode = {
   type: 'group',
   id: '',
   labelKey: 'settings.title',
-  children: [
-    {
-      type: 'page',
-      id: 'nas',
-      labelKey: 'settings.nasConfigLabel',
-      component: NasConfigurationSettings,
-    },
-    {
-      type: 'page',
-      id: 'ai',
-      labelKey: 'settings.aiConfigurationLabel',
-      component: AiConfigurationSettings,
-      // Chat, Explain and their settings all need at least one AI provider.
-      isAvailable: aiProviderCountAvailability(1),
-    },
-    {
-      type: 'page',
-      id: 'developer',
-      labelKey: 'settings.developerLabel',
-      component: DeveloperSettings,
-    },
-  ],
+  children: [...coreSettingsPages, ...featureSettingsPages],
 };
 
 /**

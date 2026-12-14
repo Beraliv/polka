@@ -47,7 +47,6 @@ import type {
   SectionItem,
   Page,
   Paragraph,
-  NoteRef,
   Note,
   BookImageAsset,
   TextStyle,
@@ -57,34 +56,10 @@ import type { Progress } from '@polka/shared';
 import { i18n } from '../i18n';
 import { debounce } from '../lib/debounce.ts';
 import { formatDuration } from '../lib/formatDuration.ts';
+import { tokenize, type Token } from '../lib/book/tokenize.ts';
 
 // How long a touch must hold still on a word before it starts a selection.
 const LONG_PRESS_MS = 450;
-
-// Internal token for pagination: words (optionally styled) or atomic note references.
-type Token = { text: string; style?: TextStyle } | NoteRef;
-
-function splitIntoWords(text: string): string[] {
-  return text.split(/\s+/).filter(Boolean);
-}
-
-function tokenize(paragraph: Paragraph): Token[] {
-  const tokens: Token[] = [];
-  for (const span of paragraph) {
-    if (typeof span === 'string') {
-      for (const word of splitIntoWords(span)) {
-        tokens.push({ text: word });
-      }
-    } else if (isNoteRef(span)) {
-      tokens.push(span);
-    } else {
-      for (const word of splitIntoWords(span.text)) {
-        tokens.push({ text: word, style: span.style });
-      }
-    }
-  }
-  return tokens;
-}
 
 function sameStyle(first: TextStyle | undefined, second: TextStyle | undefined): boolean {
   return (

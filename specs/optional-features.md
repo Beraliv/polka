@@ -22,7 +22,7 @@ Some features are off unless the server's `.env` switches them on. An optional f
 - **Switching on:** a feature is on when its environment variable is exactly `true` on the server. The variable is the feature id upper-cased, with `-` replaced by `_` (`spritz` → `SPRITZ`). Any other value (`false`, empty, `1`, `TRUE`) leaves it off.
 - **Changing it:** restart the server and reload the app. The client needs no rebuild.
 - **Unknown list:** until the server answers, every feature is treated as unknown and hidden, the same as the AI providers. If the server is unreachable, the features stay hidden until a reload.
-- **Off features cost nothing:** an off feature's code is not requested. Its settings page is not listed and its reader action is not rendered.
+- **Off features cost nothing:** an off feature's code is not requested. Its settings page is not listed and its reader action is not rendered. A direct visit to a feature's settings page shows an empty page until the server's list arrives, then either shows the page or redirects to Settings; its code is fetched only in the first case.
 
 ## Design
 

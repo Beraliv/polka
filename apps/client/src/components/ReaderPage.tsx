@@ -58,6 +58,7 @@ import type { Progress } from '@polka/shared';
 import { i18n } from '../i18n';
 import { debounce } from '../lib/debounce.ts';
 import { formatDuration } from '../lib/formatDuration.ts';
+import { textPieces } from '../lib/book/text-pieces.ts';
 import { tokenize, type Token } from '../lib/book/tokenize.ts';
 
 // How long a touch must hold still on a word before it starts a selection.
@@ -107,13 +108,26 @@ function tokensToRich(tokens: Token[]): Paragraph {
 
 type AppendRichTextOptions = { element: HTMLElement; segments: Paragraph };
 
+type AppendTextWithBreaksOptions = { host: HTMLElement; text: string };
+
+// Long unbroken runs get <wbr> break points; see lib/book/text-pieces.ts.
+function appendTextWithBreaks({ host, text }: AppendTextWithBreaksOptions): void {
+  for (const piece of textPieces(text)) {
+    if (piece.kind === 'break') {
+      host.append(document.createElement('wbr'));
+    } else {
+      host.append(piece.text);
+    }
+  }
+}
+
 // Mirrors PageContent's paragraph markup inside the hidden measurement
 // container, so styled runs (wider bold glyphs, italics) measure exactly as
 // they render.
 function appendRichText({ element, segments }: AppendRichTextOptions): void {
   for (const segment of segments) {
     if (typeof segment === 'string') {
-      element.append(segment);
+      appendTextWithBreaks({ host: element, text: segment });
     } else if (isNoteRef(segment)) {
       element.append(segment.label);
     } else {
@@ -128,7 +142,7 @@ function appendRichText({ element, segments }: AppendRichTextOptions): void {
         host.append(emEl);
         host = emEl;
       }
-      host.append(segment.text);
+      appendTextWithBreaks({ host, text: segment.text });
     }
   }
 }
@@ -421,6 +435,15 @@ type PageContentProps = {
   onImageOpen: (imageId: string) => void;
 };
 
+// Plain text that breaks long unbroken runs; see lib/book/text-pieces.ts.
+function BreakableText(props: { text: string }) {
+  return (
+    <For each={textPieces(props.text)}>
+      {(piece) => (piece.kind === 'break' ? <wbr /> : piece.text)}
+    </For>
+  );
+}
+
 function PageContent(props: PageContentProps) {
   return (
     <For each={props.items}>
@@ -451,7 +474,7 @@ function PageContent(props: PageContentProps) {
                 <For each={paragraph.content}>
                   {(span) => {
                     if (typeof span === 'string') {
-                      return <>{span}</>;
+                      return <BreakableText text={span} />;
                     }
                     if (isNoteRef(span)) {
                       return (
@@ -466,7 +489,13 @@ function PageContent(props: PageContentProps) {
                         </button>
                       );
                     }
-                    const italicText = span.style.italic ? <em>{span.text}</em> : <>{span.text}</>;
+                    const italicText = span.style.italic ? (
+                      <em>
+                        <BreakableText text={span.text} />
+                      </em>
+                    ) : (
+                      <BreakableText text={span.text} />
+                    );
                     return span.style.bold ? <strong>{italicText}</strong> : italicText;
                   }}
                 </For>

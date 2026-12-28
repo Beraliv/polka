@@ -207,6 +207,43 @@ async function jumpToChapter({ page, title }: { page: Page; title: RegExp }) {
   await page.locator('.toc-overlay').waitFor({ state: 'detached' });
 }
 
+// The controls switch back to the immersive view a few seconds after they show. So an
+// immersive capture waits for that countdown to finish, and a controls capture taps to the
+// controls (if needed) and is taken straight away, before the countdown can end.
+async function setReaderView({ page, view }: { page: Page; view: 'controls' | 'immersive' }) {
+  if (view === 'immersive') {
+    await page.locator('.reader--immersive').waitFor();
+    return;
+  }
+  if ((await page.locator('.reader--immersive').count()) > 0) {
+    await tapPlainText(page);
+  }
+  await page.locator('.reader--immersive').waitFor({ state: 'detached' });
+}
+
+// Taps a spot of plain text. A fixed point can land on an image or a footnote, and
+// those taps do something else, so the spot is looked up in the page first.
+async function tapPlainText(page: Page) {
+  const point = await page.evaluate(() => {
+    for (const paragraph of document.querySelectorAll('.reader-page .reader-paragraph')) {
+      const rect = paragraph.getBoundingClientRect();
+      for (let y = rect.top + 8; y < rect.bottom; y += 12) {
+        for (let x = rect.left + 8; x < rect.right; x += 24) {
+          const hit = document.elementFromPoint(x, y);
+          if (hit && paragraph.contains(hit) && !hit.closest('button, a, img')) {
+            return { x, y };
+          }
+        }
+      }
+    }
+    return null;
+  });
+  if (!point) {
+    throw new Error('No plain text on screen to tap');
+  }
+  await page.touchscreen.tap(point.x, point.y);
+}
+
 // Footnote links render with zero height, so Playwright's visibility checks
 // treat them as hidden; their position on screen is used instead.
 async function findOnScreenFootnoteIndex(page: Page): Promise<number> {
@@ -393,18 +430,22 @@ async function main() {
     // In this edition the title starts with an illustration caption:
     // "“Protested he must be entirely mistaken.” CHAPTER XXIII."
     await jumpToChapter({ page, title: /\bCHAPTER XXIII\.$/ });
+    await setReaderView({ page, view: 'controls' });
     await capture({ page, name: 'ReaderPage-epub' });
 
     await addBookFromDevice({ page, bookPath: fb2BookPath });
     // Part 1, Chapter X, which has footnotes translating French phrases.
     await jumpToChapter({ page, title: /^X\.$/ });
-    await capture({ page, name: 'ReaderPage-fb2' });
-    // A touch tap on the text shows the pages-left label; a second tap hides it again.
-    await page.touchscreen.tap(195, 420);
-    await page.locator('.chapter-progress--shown').waitFor();
+    // Immersive view: title and pages left in chapter only.
+    await setReaderView({ page, view: 'immersive' });
     await capture({ page, name: 'ReaderPageWithChapterProgress-fb2' });
-    await page.touchscreen.tap(195, 420);
-    await page.locator('.chapter-progress--shown').waitFor({ state: 'detached' });
+    // Captured before the footnote step, which turns pages to reach a footnote on some
+    // engines and would move the page the picture shows.
+    await setReaderView({ page, view: 'controls' });
+    await capture({ page, name: 'ReaderPage-fb2' });
+
+    // Selecting text or opening an overlay holds the controls, so the countdown doesn't
+    // end under the selection, contents or footnote steps.
 
     if (cdp) {
       await selectTextByTouch({ page, cdp });
@@ -418,6 +459,7 @@ async function main() {
       console.log('Skipped the touch selection and explanation screens: WebKit has no DevTools Protocol');
     }
 
+    await setReaderView({ page, view: 'controls' });
     await page.getByRole('button', { name: 'Table of contents' }).click();
     await page.locator('.toc-entry.active').waitFor();
     await capture({ page, name: 'ReaderPageWithContents-fb2' });
@@ -426,6 +468,7 @@ async function main() {
     await openFootnoteOnCurrentOrLaterPage(page);
     await capture({ page, name: 'ReaderPageWithFootnote-fb2' });
     await page.keyboard.press('Escape');
+
 
     await page.goto(appUrl);
     await page.locator('.shelf').first().waitFor();

@@ -62,6 +62,9 @@ import { formatDuration } from '../lib/formatDuration.ts';
 // How long a touch must hold still on a word before it starts a selection.
 const LONG_PRESS_MS = 450;
 
+// How long a freshly opened book shows its controls before switching to the immersive view.
+const IMMERSIVE_DELAY_MS = 3000;
+
 // Internal token for pagination: words (optionally styled) or atomic note references.
 type Token = { text: string; style?: TextStyle } | NoteRef;
 
@@ -534,9 +537,10 @@ export function ReaderPage() {
   const selectionManager = createSelectionManager();
   const explanationManager = createExplanationManager();
 
-  // Touch only: a tap on the text shows or hides the pages-left label. A mouse
-  // reveals it on hover instead (see styles.css), so it never needs a click.
-  const [isChapterProgressShownByTap, setIsChapterProgressShownByTap] = createSignal(false);
+  // true: the controls view (back, contents, page number). false: the immersive view
+  // (title and pages left in chapter only). Switches on a tap, and once on opening.
+  const [isReaderControlsVisible, setIsReaderControlsVisible] = createSignal(true);
+  let immersiveDelayTimer: ReturnType<typeof setTimeout> | undefined;
   // Recorded on press, because the page turn or selection change that a press
   // causes has already happened by the time its click fires.
   let tapCandidate: { x: number; y: number; startedWithSelection: boolean } | null = null;
@@ -563,25 +567,47 @@ export function ReaderPage() {
   });
 
   function handleContentPointerDown(event: PointerEvent) {
-    tapCandidate =
-      event.pointerType === 'touch'
-        ? {
-            x: event.clientX,
-            y: event.clientY,
-            startedWithSelection: selectionManager.activeSelection() !== null,
-          }
-        : null;
+    tapCandidate = {
+      x: event.clientX,
+      y: event.clientY,
+      startedWithSelection: selectionManager.activeSelection() !== null,
+    };
     pageNavigation.pressStart(event);
     selectionManager.selectByPointerDrag(event);
   }
 
-  // A touch tap that isn't a margin turn, a selection change or a press on a
-  // footnote, image or button toggles the pages-left label. A long press that
-  // opened a selection leaves one open by the time the click fires, so it is skipped.
+  // The controls switch back to the immersive view after IMMERSIVE_DELAY_MS. The countdown
+  // runs only while the controls show, the text is on screen and no overlay or selection
+  // is open. Each time it starts running it restarts from the full delay, so a tap, a
+  // closed overlay or a repagination gives the controls the whole delay again.
+  const isImmersiveDelayRunning = () =>
+    ready() &&
+    isReaderControlsVisible() &&
+    !isOverlayOpen() &&
+    selectionManager.activeSelection() === null;
+  createEffect(
+    on(isImmersiveDelayRunning, (isRunning) => {
+      clearTimeout(immersiveDelayTimer);
+      if (isRunning) {
+        immersiveDelayTimer = setTimeout(
+          () => setIsReaderControlsVisible(false),
+          IMMERSIVE_DELAY_MS,
+        );
+      }
+    }),
+  );
+
+  // A tap or click in the text switches the view, unless it is a margin turn, a
+  // selection change, a press on a footnote, image or button, or part of a multi-click
+  // (a double-click selects a word). A long press that opened a selection leaves one
+  // open by the time the click fires, so it is skipped too.
   function handleContentClick(event: MouseEvent) {
     const candidate = tapCandidate;
     tapCandidate = null;
     if (!candidate || candidate.startedWithSelection || selectionManager.activeSelection()) {
+      return;
+    }
+    if (event.detail > 1) {
       return;
     }
     if (isOverlayOpen()) {
@@ -606,7 +632,7 @@ export function ReaderPage() {
     ) {
       return;
     }
-    setIsChapterProgressShownByTap(!isChapterProgressShownByTap());
+    setIsReaderControlsVisible(!isReaderControlsVisible());
   }
 
   function explainSelection() {
@@ -761,6 +787,7 @@ export function ReaderPage() {
     const originalLang = document.documentElement.lang;
     onCleanup(() => {
       document.documentElement.lang = originalLang;
+      clearTimeout(immersiveDelayTimer);
     });
 
     type InitialPosition = { fraction: number; smbPath: string | undefined };
@@ -987,10 +1014,10 @@ export function ReaderPage() {
   };
 
   return (
-    <div class="reader">
+    <div class="reader" classList={{ 'reader--immersive': !isReaderControlsVisible() }}>
       <div class="reader-header">
         <button
-          class="icon-btn"
+          class="icon-btn reader-control"
           onClick={() => navigate('/')}
           title={i18n('reader.backTooltip')}
           aria-label={i18n('reader.backTooltip')}
@@ -998,13 +1025,8 @@ export function ReaderPage() {
           <ChevronLeftIcon />
         </button>
         <span class="reader-book-title">{book()?.name ?? ''}</span>
-        <Show when={ready()}>
-          <span class="reader-page-info">
-            {pageRangeLabel()} / {total()}
-          </span>
-        </Show>
         <button
-          class="icon-btn"
+          class="icon-btn reader-control"
           onClick={openToc}
           disabled={!ready() || tocEntries().length === 0}
           title={i18n('reader.tocTooltip')}
@@ -1060,15 +1082,22 @@ export function ReaderPage() {
           </Show>
         </div>
 
-        <Show when={chapterProgressLabel()}>
-          {(label) => (
-            <div
-              class={`chapter-progress${isChapterProgressShownByTap() ? ' chapter-progress--shown' : ''}`}
-            >
-              {label()}
-            </div>
-          )}
-        </Show>
+        <div class="reader-bottom-band">
+          <Show
+            when={isReaderControlsVisible()}
+            fallback={
+              <Show when={chapterProgressLabel()}>
+                {(label) => <span class="chapter-progress">{label()}</span>}
+              </Show>
+            }
+          >
+            <Show when={ready()}>
+              <span class="reader-page-info">
+                {pageRangeLabel()} / {total()}
+              </span>
+            </Show>
+          </Show>
+        </div>
 
         {/* Not keyed: the Range changes on every handle drag step, and a keyed
             Show would tear down the overlay — including the handle holding

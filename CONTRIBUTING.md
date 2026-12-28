@@ -60,7 +60,7 @@ pnpm --filter @polka/server exec tsc --noEmit
 
 ## Model experiments
 
-To compare the Explain models and update their decision records (`docs/claude-models.md`, `docs/gemini-models.md`), run `pnpm model-experiment claude` or `pnpm model-experiment gemini`. It needs the API keys in `.env` and makes about 40 calls per run. See [Model experiment](specs/model-experiment.md).
+To compare the Explain models and update their decision records (`docs/claude-models.md`, `docs/gemini-models.md`, `docs/openai-models.md`), run `pnpm model-experiment claude`, `pnpm model-experiment gemini` or `pnpm model-experiment openai`. It needs the API keys in `.env` and makes 40 to 50 calls per run. See [Model experiment](specs/model-experiment.md).
 
 ## Building
 

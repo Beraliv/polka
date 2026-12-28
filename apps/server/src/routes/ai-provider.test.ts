@@ -13,14 +13,17 @@ describe('AI provider selection', () => {
     return app.inject({ method: 'POST', url: `/api/${prefix}`, payload: body });
   }
 
-  it('names the Gemini key when Gemini is chosen but not configured', async () => {
+  it.each([
+    ['gemini', 'GEMINI_API_KEY'],
+    ['openai', 'OPENAI_API_KEY'],
+  ])('names the key when %s is chosen but not configured', async (provider, keyName) => {
     const response = await postTo('chat', {
-      provider: 'gemini',
+      provider,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }],
     });
 
     expect(response.statusCode).toBe(500);
-    expect(response.json()).toEqual({ error: 'GEMINI_API_KEY is not configured on the server' });
+    expect(response.json()).toEqual({ error: `${keyName} is not configured on the server` });
   });
 
   it('names the Anthropic key by default, when no provider is sent', async () => {

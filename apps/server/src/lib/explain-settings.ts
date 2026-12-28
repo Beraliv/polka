@@ -31,6 +31,13 @@ export const EXPLAIN_GEMINI_SETUP = {
   thinkingLevel: ThinkingLevel.LOW,
 } as const;
 
+// GPT-6.3 Astra at low effort: the recommendation in docs/openai-models.md, from
+// the model experiment (specs/model-experiment.md).
+export const EXPLAIN_OPENAI_SETUP = {
+  model: 'gpt-6.3-astra',
+  effort: 'low',
+} as const;
+
 export function buildExplainPrompt({
   passage,
   bookName,

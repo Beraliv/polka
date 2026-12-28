@@ -1,6 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { PassThrough } from 'stream';
-import { AI_PROVIDERS, EXPLANATION_LANGUAGES, type ExplainRequest } from '@polka/shared';
+import {
+  AI_PROVIDERS,
+  EXPLANATION_LANGUAGES,
+  type AiProviderCode,
+  type ChatMessage,
+  type ChatStreamEvent,
+  type ExplainRequest,
+} from '@polka/shared';
 import { anthropicClient } from '../lib/anthropic-client.ts';
 import { geminiClient } from '../lib/gemini-client.ts';
 import { streamGeminiReply } from '../lib/gemini-reply.ts';
@@ -8,10 +15,13 @@ import {
   EXPLAIN_GEMINI_SETUP,
   EXPLAIN_MAX_OUTPUT_TOKENS,
   EXPLAIN_CLAUDE_SETUP,
+  EXPLAIN_OPENAI_SETUP,
   EXPLAIN_SYSTEM_PROMPT,
   buildClaudeExplainParams,
   buildExplainPrompt,
 } from '../lib/explain-settings.ts';
+import { openaiClient } from '../lib/openai-client.ts';
+import { streamOpenaiReply } from '../lib/openai-reply.ts';
 import { providerUnavailableError, resolveAiProvider } from '../lib/ai-provider.ts';
 import { abortOnDisconnect, streamClaudeReply, writeStreamEvent } from './chat.ts';
 
@@ -32,6 +42,50 @@ const explainRequestBodySchema = {
     language: { enum: EXPLANATION_LANGUAGES.map((language) => language.code) },
   },
 } as const;
+
+type StreamExplanationOptions = {
+  provider: AiProviderCode;
+  prompt: string;
+  signal: AbortSignal;
+};
+
+// The caller has checked that the provider's client exists (providerUnavailableError).
+function streamExplanation({
+  provider,
+  prompt,
+  signal,
+}: StreamExplanationOptions): AsyncGenerator<ChatStreamEvent> {
+  const messages: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: prompt }] }];
+  switch (provider) {
+    case 'claude':
+      return streamClaudeReply(
+        anthropicClient!.beta.messages.stream(
+          buildClaudeExplainParams({ prompt, setup: EXPLAIN_CLAUDE_SETUP }),
+          { signal },
+        ),
+      );
+    case 'gemini':
+      return streamGeminiReply({
+        client: geminiClient!,
+        system: EXPLAIN_SYSTEM_PROMPT,
+        messages,
+        maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS,
+        model: EXPLAIN_GEMINI_SETUP.model,
+        thinkingLevel: EXPLAIN_GEMINI_SETUP.thinkingLevel,
+        signal,
+      });
+    case 'openai':
+      return streamOpenaiReply({
+        client: openaiClient!,
+        system: EXPLAIN_SYSTEM_PROMPT,
+        messages,
+        maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS,
+        model: EXPLAIN_OPENAI_SETUP.model,
+        effort: EXPLAIN_OPENAI_SETUP.effort,
+        signal,
+      });
+  }
+}
 
 export async function explainRoutes(app: FastifyInstance) {
   app.post<{ Body: ExplainRequest }>(
@@ -61,23 +115,7 @@ export async function explainRoutes(app: FastifyInstance) {
 
       try {
         const prompt = buildExplainPrompt(req.body);
-        const events =
-          provider === 'gemini'
-            ? streamGeminiReply({
-                client: geminiClient!,
-                system: EXPLAIN_SYSTEM_PROMPT,
-                messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
-                maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS,
-                model: EXPLAIN_GEMINI_SETUP.model,
-                thinkingLevel: EXPLAIN_GEMINI_SETUP.thinkingLevel,
-                signal: controller.signal,
-              })
-            : streamClaudeReply(
-                anthropicClient!.beta.messages.stream(
-                  buildClaudeExplainParams({ prompt, setup: EXPLAIN_CLAUDE_SETUP }),
-                  { signal: controller.signal },
-                ),
-              );
+        const events = streamExplanation({ provider, prompt, signal: controller.signal });
         // Only text is forwarded, as in the chat route: fallback blocks only
         // mark where another model took over.
         for await (const event of events) {

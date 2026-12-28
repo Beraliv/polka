@@ -2,6 +2,7 @@ import type { AiProviderCode } from '../../packages/shared/src/index.ts';
 import { anthropicClient } from '../../apps/server/src/lib/anthropic-client.ts';
 import { geminiClient } from '../../apps/server/src/lib/gemini-client.ts';
 import { toGeminiThinkingLevel } from '../../apps/server/src/lib/gemini-reply.ts';
+import { openaiClient } from '../../apps/server/src/lib/openai-client.ts';
 import type { JudgeSetup } from './candidates.ts';
 import type { ExperimentPassage } from './passages.ts';
 
@@ -133,6 +134,16 @@ async function askJudgeProvider({
       messages: [{ role: 'user', content: prompt }],
     });
     return message.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
+  }
+  if (provider === 'openai') {
+    const response = await openaiClient!.responses.create({
+      model: judge.model,
+      max_output_tokens: JUDGE_MAX_OUTPUT_TOKENS,
+      reasoning: { effort: judge.effort ?? 'low' },
+      input: prompt,
+      store: false,
+    });
+    return response.output_text;
   }
   const response = await geminiClient!.models.generateContent({
     model: judge.model,

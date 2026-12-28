@@ -2,11 +2,6 @@ export const SPRITZ_SPEED_PRESETS = [150, 200, 250, 300, 350, 400, 450] as const
 export const DEFAULT_SPRITZ_WORDS_PER_MINUTE = 300;
 
 const MILLISECONDS_PER_MINUTE = 60_000;
-// Letters per side of the pivot that fit at full size on a phone; longer words shrink.
-const MAX_SIDE_CHARACTERS = 11;
-const MIN_FONT_SCALE = 0.5;
-// Longer tokens (URLs, very long compounds) are shortened for display only.
-const MAX_DISPLAY_CHARACTERS = 28;
 const LONG_WORD_LENGTH = 8;
 const MAX_LONG_WORD_MULTIPLIER = 1.5;
 const CLAUSE_PAUSE_MULTIPLIER = 1.3;
@@ -64,26 +59,6 @@ export function splitAtPivot(word: string): { before: string; pivot: string; aft
     pivot: characters[index] ?? '',
     after: characters.slice(index + 1).join(''),
   };
-}
-
-// Scales the word so the longer side of the pivot fits, but never below half size.
-export function fontScaleForWord(word: string): number {
-  const { before, after } = splitAtPivot(word);
-  const longestSide = Math.max(Array.from(before).length, Array.from(after).length);
-  if (longestSide <= MAX_SIDE_CHARACTERS) {
-    return 1;
-  }
-  return Math.max(MIN_FONT_SCALE, MAX_SIDE_CHARACTERS / longestSide);
-}
-
-export function shortenForDisplay(word: string): string {
-  const characters = Array.from(word);
-  if (characters.length <= MAX_DISPLAY_CHARACTERS) {
-    return word;
-  }
-  const headLength = Math.ceil((MAX_DISPLAY_CHARACTERS - 1) / 2);
-  const tailLength = MAX_DISPLAY_CHARACTERS - 1 - headLength;
-  return `${characters.slice(0, headLength).join('')}…${characters.slice(-tailLength).join('')}`;
 }
 
 function pauseMultiplier({

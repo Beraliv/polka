@@ -88,32 +88,52 @@
   touch-action: manipulation;
 }
 
-/* A grid keeps the pivot letter in the middle column, so the eye stays put between words. */
+/* The lead column is three characters wide and right-aligned to the pivot. Text
+   wider than the column spills to the left, into the screen's margin, rather than
+   moving the pivot. */
 .spritz-word {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: baseline;
   width: 100%;
   font-family: Georgia, 'Times New Roman', serif;
+  font-size: 2.6rem;
   line-height: 1.2;
   white-space: nowrap;
 }
 
-.spritz-word-before {
-  min-width: 0;
-  overflow: hidden;
-  text-align: end;
+.spritz-word-lead {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  width: 3ch;
 }
 
 .spritz-word-pivot {
+  flex: none;
   color: var(--accent);
-  text-align: center;
 }
 
+/* Takes the rest of the line; a word too long for the screen ends in an ellipsis. */
 .spritz-word-after {
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
-  text-align: start;
+  text-overflow: ellipsis;
+}
+
+/* Desktop: the pivot is centred on the screen and the word is larger. The query matches
+   the app's two-page breakpoint in styles.css. Phones keep the left-anchored layout above. */
+@media (min-width: 900px) and (min-height: 500px) {
+  .spritz-word {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    font-size: 3.2rem;
+  }
+
+  .spritz-word-lead {
+    width: auto;
+    min-width: 0;
+  }
 }
 
 .spritz-end {

@@ -3,9 +3,7 @@ import {
   DEFAULT_SPRITZ_WORDS_PER_MINUTE,
   SPRITZ_SPEED_PRESETS,
   delayForWord,
-  fontScaleForWord,
   pivotIndex,
-  shortenForDisplay,
   splitAtPivot,
 } from './word-timing.ts';
 
@@ -55,30 +53,6 @@ describe('pivotIndex', () => {
 describe('splitAtPivot', () => {
   it('splits the word around the pivot letter', () => {
     expect(splitAtPivot('house')).toEqual({ before: 'h', pivot: 'o', after: 'use' });
-  });
-});
-
-describe('fontScaleForWord', () => {
-  it('keeps short words at full size', () => {
-    expect(fontScaleForWord('house')).toBe(1);
-  });
-
-  it('shrinks long words, but not below half size', () => {
-    expect(fontScaleForWord('antidisestablishmentarianism')).toBe(0.5);
-    expect(fontScaleForWord('antidisestablishment')).toBeCloseTo(11 / 15, 3);
-  });
-});
-
-describe('shortenForDisplay', () => {
-  it('leaves short words as they are', () => {
-    expect(shortenForDisplay('house')).toBe('house');
-  });
-
-  it('shortens a long token in the middle, to the display limit', () => {
-    const shortened = shortenForDisplay('https://example.com/a/very/long/path/that/keeps/going');
-
-    expect(Array.from(shortened)).toHaveLength(28);
-    expect(shortened).toContain('…');
   });
 });
 

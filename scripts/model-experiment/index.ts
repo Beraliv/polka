@@ -1,13 +1,13 @@
 // Runs the Explain model experiment for one provider and rewrites that
 // provider's decision record. See specs/model-experiment.md.
 //
-//   pnpm model-experiment claude|gemini [--dry-run] [--passages <n>] [--judge claude|gemini]
+//   pnpm model-experiment claude|gemini|openai [--dry-run] [--passages <n>] [--judge claude|gemini|openai]
 
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AiProviderCode } from '../../packages/shared/src/index.ts';
+import { AI_PROVIDERS, type AiProviderCode } from '../../packages/shared/src/index.ts';
 import { providerUnavailableError } from '../../apps/server/src/lib/ai-provider.ts';
-import { JUDGE_SETUPS, PROVIDER_SETUPS, type ModelCandidate } from './candidates.ts';
+import { DEFAULT_JUDGE_PROVIDERS, JUDGE_SETUPS, PROVIDER_SETUPS, type ModelCandidate } from './candidates.ts';
 import { EXPERIMENT_PASSAGES, type ExperimentPassage } from './passages.ts';
 import { runExplainCall, type ExplainCallResult } from './run-explanation.ts';
 import { judgePassage, type JudgeVerdict } from './judge.ts';
@@ -25,7 +25,7 @@ type Options = {
   judgeProvider: AiProviderCode;
 };
 
-const PROVIDER_CODES: AiProviderCode[] = ['claude', 'gemini'];
+const PROVIDER_CODES: AiProviderCode[] = AI_PROVIDERS.map((provider) => provider.code);
 
 function fail(message: string): never {
   console.error(message);
@@ -36,13 +36,13 @@ function parseOptions(argv: string[]): Options {
   const [providerArgument, ...flags] = argv;
   if (!PROVIDER_CODES.includes(providerArgument as AiProviderCode)) {
     fail(
-      'Usage: pnpm model-experiment claude|gemini [--dry-run] [--passages <n>] [--judge claude|gemini]',
+      'Usage: pnpm model-experiment claude|gemini|openai [--dry-run] [--passages <n>] [--judge claude|gemini|openai]',
     );
   }
   const provider = providerArgument as AiProviderCode;
   let dryRun = false;
   let passageCount = EXPERIMENT_PASSAGES.length;
-  let judgeProvider: AiProviderCode = provider === 'claude' ? 'gemini' : 'claude';
+  let judgeProvider = DEFAULT_JUDGE_PROVIDERS[provider];
 
   for (let index = 0; index < flags.length; index++) {
     const flag = flags[index];
@@ -60,7 +60,7 @@ function parseOptions(argv: string[]): Options {
     } else if (flag === '--judge') {
       const requested = flags[++index];
       if (!PROVIDER_CODES.includes(requested as AiProviderCode)) {
-        fail('--judge must be claude or gemini');
+        fail(`--judge must be one of: ${PROVIDER_CODES.join(', ')}`);
       }
       judgeProvider = requested as AiProviderCode;
     } else {

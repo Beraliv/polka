@@ -3,10 +3,15 @@ import Fastify from 'fastify';
 
 // The API key clients are built when their module loads, so each case stubs
 // the environment and loads the routes fresh.
-async function listProvidersWithKeys(keys: { anthropic?: string; gemini?: string }) {
+async function listProvidersWithKeys(keys: {
+  anthropic?: string;
+  gemini?: string;
+  openai?: string;
+}) {
   vi.resetModules();
   vi.stubEnv('ANTHROPIC_API_KEY', keys.anthropic ?? '');
   vi.stubEnv('GEMINI_API_KEY', keys.gemini ?? '');
+  vi.stubEnv('OPENAI_API_KEY', keys.openai ?? '');
   const { aiProvidersRoutes } = await import('./ai-providers.ts');
   const app = Fastify();
   await app.register(aiProvidersRoutes, { prefix: '/api/ai-providers' });
@@ -27,9 +32,13 @@ describe('GET /api/ai-providers', () => {
     expect(await listProvidersWithKeys({ gemini: 'fake-gemini-key' })).toEqual(['gemini']);
   });
 
-  it('lists both providers in AI_PROVIDERS order when both keys are set', async () => {
+  it('lists every provider in AI_PROVIDERS order when all keys are set', async () => {
     expect(
-      await listProvidersWithKeys({ anthropic: 'fake-claude-key', gemini: 'fake-gemini-key' }),
-    ).toEqual(['claude', 'gemini']);
+      await listProvidersWithKeys({
+        anthropic: 'fake-claude-key',
+        gemini: 'fake-gemini-key',
+        openai: 'fake-openai-key',
+      }),
+    ).toEqual(['claude', 'gemini', 'openai']);
   });
 });

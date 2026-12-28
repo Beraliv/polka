@@ -10,10 +10,13 @@ import {
   type ChatRequest,
   type ChatStopReason,
   type ChatStreamEvent,
+  type AiProviderCode,
 } from '@polka/shared';
 import { anthropicClient } from '../lib/anthropic-client.ts';
 import { geminiClient } from '../lib/gemini-client.ts';
 import { streamGeminiReply, toGeminiThinkingLevel } from '../lib/gemini-reply.ts';
+import { openaiClient } from '../lib/openai-client.ts';
+import { streamOpenaiReply } from '../lib/openai-reply.ts';
 import { providerUnavailableError, resolveAiProvider } from '../lib/ai-provider.ts';
 
 const SYSTEM_PROMPT =
@@ -21,7 +24,7 @@ const SYSTEM_PROMPT =
   'The chat UI renders plain text only, so never use markdown formatting (no **bold**, no # headings, no bullet/numbered lists with - or *).';
 
 // One schema per supported block type, so a client can't send a block the
-// server doesn't know how to pass to Claude. Typed as a Record over
+// server doesn't know how to pass to the AI. Typed as a Record over
 // ChatContentBlockType, so a block type without a schema doesn't compile.
 const chatContentBlockSchemas = {
   text: {
@@ -175,6 +178,59 @@ export function writeStreamEvent(body: PassThrough, event: ChatStreamEvent) {
   body.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
 }
 
+// Reasoning counts against this cap for every provider.
+const CHAT_MAX_OUTPUT_TOKENS = 4096;
+
+type StreamChatReplyOptions = {
+  provider: AiProviderCode;
+  messages: ChatMessage[];
+  signal: AbortSignal;
+};
+
+// The caller has checked that the provider's client exists (providerUnavailableError).
+function streamChatReply({
+  provider,
+  messages,
+  signal,
+}: StreamChatReplyOptions): AsyncGenerator<ChatStreamEvent> {
+  switch (provider) {
+    case 'claude':
+      return streamClaudeReply(
+        anthropicClient!.messages.stream(
+          {
+            model: 'claude-opus-5',
+            max_tokens: CHAT_MAX_OUTPUT_TOKENS,
+            system: SYSTEM_PROMPT,
+            messages: toAnthropicMessages(messages),
+          },
+          { signal },
+        ),
+      );
+    case 'gemini':
+      return streamGeminiReply({
+        client: geminiClient!,
+        system: SYSTEM_PROMPT,
+        messages,
+        maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
+        // At the model default, a long answer was cut off after ~5,000
+        // characters; at LOW the same answer fills about 19,000 before the
+        // cap, as Explain's does.
+        thinkingLevel: toGeminiThinkingLevel('LOW'),
+        signal,
+      });
+    case 'openai':
+      return streamOpenaiReply({
+        client: openaiClient!,
+        system: SYSTEM_PROMPT,
+        messages,
+        maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
+        // Low for the same reason as Gemini.
+        effort: 'low',
+        signal,
+      });
+  }
+}
+
 export async function chatRoutes(app: FastifyInstance) {
   app.post<{ Body: ChatRequest }>(
     '/',
@@ -207,30 +263,7 @@ export async function chatRoutes(app: FastifyInstance) {
       abortOnDisconnect({ reply, controller });
 
       try {
-        const events =
-          provider === 'gemini'
-            ? streamGeminiReply({
-                client: geminiClient!,
-                system: SYSTEM_PROMPT,
-                messages,
-                maxOutputTokens: 4096,
-                // Thinking counts against the 4,096 cap. At the model default, a
-                // long answer was cut off after ~5,000 characters; at LOW the
-                // same answer fills about 19,000 before the cap, as Explain's does.
-                thinkingLevel: toGeminiThinkingLevel('LOW'),
-                signal: controller.signal,
-              })
-            : streamClaudeReply(
-                anthropicClient!.messages.stream(
-                  {
-                    model: 'claude-opus-5',
-                    max_tokens: 4096,
-                    system: SYSTEM_PROMPT,
-                    messages: toAnthropicMessages(messages),
-                  },
-                  { signal: controller.signal },
-                ),
-              );
+        const events = streamChatReply({ provider, messages, signal: controller.signal });
         for await (const event of events) {
           writeStreamEvent(body, event);
         }

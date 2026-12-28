@@ -91,6 +91,7 @@ export type ChatMessage = {
 export const AI_PROVIDERS = [
   { code: 'claude', name: 'Claude' },
   { code: 'gemini', name: 'Gemini' },
+  { code: 'openai', name: 'OpenAI' },
 ] as const;
 
 export type AiProviderCode = (typeof AI_PROVIDERS)[number]['code'];
@@ -118,7 +119,7 @@ export type ChatStopReason =
   | 'end_turn'
   // The reply was cut off by the output or context-window limit.
   | 'max_tokens'
-  // Claude declined to answer; the reply may be empty or partial.
+  // The AI declined to answer; the reply may be empty or partial.
   | 'refusal';
 
 // Events of the `POST /api/chat` Server-Sent Events stream, each sent as

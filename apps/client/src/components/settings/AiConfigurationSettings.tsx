@@ -15,6 +15,7 @@ import { i18n } from '../../i18n';
 const BILLING_PAGE_URLS: Record<AiProviderCode, string> = {
   claude: 'https://platform.claude.com/settings/billing',
   gemini: 'https://aistudio.google.com/billing',
+  openai: 'https://platform.openai.com/settings/organization/billing/overview',
 };
 
 export function AiConfigurationSettings() {

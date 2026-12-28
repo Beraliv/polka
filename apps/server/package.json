@@ -1,6 +1,6 @@
 {
   "name": "@polka/server",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,7 +17,8 @@
     "@google/genai": "^3.6.1",
     "@marsaud/smb2": "^0.18.0",
     "@polka/shared": "workspace:*",
-    "fastify": "^5.3.2"
+    "fastify": "^5.3.2",
+    "openai": "^7.82.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

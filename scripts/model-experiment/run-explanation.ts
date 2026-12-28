@@ -1,5 +1,6 @@
 import type {
   AiProviderCode,
+  ChatMessage,
   ChatStopReason,
   ChatStreamEvent,
   ExplainRequest,
@@ -15,8 +16,9 @@ import {
 import {
   streamGeminiReply,
   toGeminiThinkingLevel,
-  type GeminiUsage,
 } from '../../apps/server/src/lib/gemini-reply.ts';
+import { openaiClient } from '../../apps/server/src/lib/openai-client.ts';
+import { streamOpenaiReply } from '../../apps/server/src/lib/openai-reply.ts';
 import { streamClaudeReply } from '../../apps/server/src/routes/chat.ts';
 import type { ModelCandidate } from './candidates.ts';
 
@@ -31,11 +33,13 @@ export type ExplainCallResult = {
   thinkingTokens: number;
 };
 
+type ReplyUsage = Pick<ExplainCallResult, 'inputTokens' | 'outputTokens' | 'thinkingTokens'>;
+
 type ReplyStream = {
   events: AsyncIterable<ChatStreamEvent>;
   // Only valid once `events` is drained: Claude's usage comes from the final
-  // message, Gemini's is reported by its stream after the last text.
-  readUsage: () => Promise<GeminiUsage | null>;
+  // message, Gemini's and OpenAI's are reported by the stream after the last text.
+  readUsage: () => Promise<ReplyUsage | null>;
 };
 
 // Starts the stream the way the route does, so the experiment sends the same
@@ -70,19 +74,29 @@ function startReplyStream({
     };
   }
 
-  const reportedUsage: { value: GeminiUsage | null } = { value: null };
-  const events = streamGeminiReply({
-    client: geminiClient!,
+  const reportedUsage: { value: ReplyUsage | null } = { value: null };
+  const sharedOptions = {
     system: EXPLAIN_SYSTEM_PROMPT,
-    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }] as ChatMessage[],
     maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS,
     model: candidate.model,
-    thinkingLevel: toGeminiThinkingLevel(candidate.thinkingLevel ?? 'LOW'),
     signal: new AbortController().signal,
-    onUsage: (usage) => {
+    onUsage: (usage: ReplyUsage) => {
       reportedUsage.value = usage;
     },
-  });
+  };
+  const events =
+    provider === 'openai'
+      ? streamOpenaiReply({
+          ...sharedOptions,
+          client: openaiClient!,
+          effort: candidate.effort ?? 'low',
+        })
+      : streamGeminiReply({
+          ...sharedOptions,
+          client: geminiClient!,
+          thinkingLevel: toGeminiThinkingLevel(candidate.thinkingLevel ?? 'LOW'),
+        });
   return { events, readUsage: async () => reportedUsage.value };
 }
 

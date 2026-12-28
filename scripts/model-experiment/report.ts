@@ -16,6 +16,7 @@ export type ReportInput = {
 const PROVIDER_TITLES: Record<AiProviderCode, string> = {
   claude: 'Claude models',
   gemini: 'Gemini models',
+  openai: 'OpenAI models',
 };
 
 function formatSeconds(milliseconds: number): string {

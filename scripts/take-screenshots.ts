@@ -82,7 +82,7 @@ async function answerApiRequest(route: Route, serverVersion: string) {
     return route.fulfill({ json: { version: serverVersion } });
   }
   if (path === '/api/ai-providers') {
-    return route.fulfill({ json: { providers: ['claude', 'gemini'] } });
+    return route.fulfill({ json: { providers: ['claude', 'gemini', 'openai'] } });
   }
   if (path === '/api/smb/config' && method === 'GET') {
     return route.fulfill({ json: fakeNasConfig });

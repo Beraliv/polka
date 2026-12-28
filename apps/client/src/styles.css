@@ -1011,7 +1011,9 @@ h5.reader-section-title {
   -webkit-user-select: none;
 }
 
-.settings-menu-item:hover {
+/* Only links: a row that holds a dropdown or a value does nothing when pressed, and
+   touch browsers keep :hover on after a tap, which made it look clickable. */
+a.settings-menu-item:hover {
   background: var(--surface2);
 }
 

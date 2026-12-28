@@ -28,8 +28,9 @@ import {
   isAnyAiProviderAvailable,
   resolveEffectiveAiProvider,
 } from '../lib/resolve-effective-ai-provider.ts';
-import { createPageNavigation } from '../lib/create-page-navigation.ts';
-import { TAP_MOVE_TOLERANCE_PX } from '../lib/page-navigation.ts';
+import { createPageNavigation, marginWidthPx } from '../lib/create-page-navigation.ts';
+import { pagesLeftInChapter } from '../lib/chapter-progress.ts';
+import { marginTurn, TAP_MOVE_TOLERANCE_PX } from '../lib/page-navigation.ts';
 import {
   parseBook,
   decodeImageAssets,
@@ -533,6 +534,13 @@ export function ReaderPage() {
   const selectionManager = createSelectionManager();
   const explanationManager = createExplanationManager();
 
+  // Touch only: a tap on the text shows or hides the pages-left label. A mouse
+  // reveals it on hover instead (see styles.css), so it never needs a click.
+  const [isChapterProgressShownByTap, setIsChapterProgressShownByTap] = createSignal(false);
+  // Recorded on press, because the page turn or selection change that a press
+  // causes has already happened by the time its click fires.
+  let tapCandidate: { x: number; y: number; startedWithSelection: boolean } | null = null;
+
   // Page-turn overlays sit over the page, so neither gestures nor keys may
   // turn the page underneath them.
   const isOverlayOpen = () =>
@@ -555,8 +563,50 @@ export function ReaderPage() {
   });
 
   function handleContentPointerDown(event: PointerEvent) {
+    tapCandidate =
+      event.pointerType === 'touch'
+        ? {
+            x: event.clientX,
+            y: event.clientY,
+            startedWithSelection: selectionManager.activeSelection() !== null,
+          }
+        : null;
     pageNavigation.pressStart(event);
     selectionManager.selectByPointerDrag(event);
+  }
+
+  // A touch tap that isn't a margin turn, a selection change or a press on a
+  // footnote, image or button toggles the pages-left label. A long press that
+  // opened a selection leaves one open by the time the click fires, so it is skipped.
+  function handleContentClick(event: MouseEvent) {
+    const candidate = tapCandidate;
+    tapCandidate = null;
+    if (!candidate || candidate.startedWithSelection || selectionManager.activeSelection()) {
+      return;
+    }
+    if (isOverlayOpen()) {
+      return;
+    }
+    const movedFarEnough =
+      Math.abs(event.clientX - candidate.x) > TAP_MOVE_TOLERANCE_PX ||
+      Math.abs(event.clientY - candidate.y) > TAP_MOVE_TOLERANCE_PX;
+    if (movedFarEnough) {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest('button, a, img')) {
+      return;
+    }
+    if (
+      contentEl &&
+      marginTurn({
+        x: event.clientX,
+        areaRect: contentEl.getBoundingClientRect(),
+        marginWidthPx: marginWidthPx(),
+      })
+    ) {
+      return;
+    }
+    setIsChapterProgressShownByTap(!isChapterProgressShownByTap());
   }
 
   function explainSelection() {
@@ -914,6 +964,28 @@ export function ReaderPage() {
       : `${firstPageNumber}`;
   };
 
+  // Empty until the book is paginated, and when the TOC places no chapter yet.
+  const chapterProgressLabel = (): string | null => {
+    if (!ready()) {
+      return null;
+    }
+    const pagesLeft = pagesLeftInChapter({
+      chapterStarts: tocEntries(),
+      lastVisiblePageIndex: lastVisiblePageNumber() - 1,
+      totalPages: total(),
+    });
+    if (pagesLeft === null) {
+      return null;
+    }
+    if (pagesLeft === 0) {
+      return i18n('reader.lastPageInChapter');
+    }
+    if (pagesLeft === 1) {
+      return i18n('reader.onePageLeftInChapter');
+    }
+    return i18n('reader.pagesLeftInChapter', { count: pagesLeft });
+  };
+
   return (
     <div class="reader">
       <div class="reader-header">
@@ -949,6 +1021,7 @@ export function ReaderPage() {
         onTouchMove={handleContentTouchMove}
         onTouchEnd={handleContentTouchEnd}
         onPointerDown={handleContentPointerDown}
+        onClick={handleContentClick}
         onDblClick={selectionManager.selectWordOnDoubleClick}
       >
         <PageNavigationButtons
@@ -986,6 +1059,16 @@ export function ReaderPage() {
             </div>
           </Show>
         </div>
+
+        <Show when={chapterProgressLabel()}>
+          {(label) => (
+            <div
+              class={`chapter-progress${isChapterProgressShownByTap() ? ' chapter-progress--shown' : ''}`}
+            >
+              {label()}
+            </div>
+          )}
+        </Show>
 
         {/* Not keyed: the Range changes on every handle drag step, and a keyed
             Show would tear down the overlay — including the handle holding

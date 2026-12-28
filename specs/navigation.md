@@ -40,10 +40,38 @@ There is no time limit: a slow drag is still a swipe. A swipe can start anywhere
 
 - A margin is a strip of `MARGIN_ZONE_REM` (2rem, following the font size) at the left and right edge of the reading area. In two-page view the margins are the outer edges of the spread, not the edges of each page.
 - A press counts as a tap or click when the pointer moves no further than `TAP_MOVE_TOLERANCE_PX` (10) between press and release. A press that moves further is a swipe or a drag, never a tap.
-- Taps and clicks in the text area do nothing. They keep their own meaning: footnote markers, images, and dismissing a selection.
+- Taps and clicks in the text area don't turn the page. They keep their own meaning: footnote markers, images, and dismissing a selection. On touch screens a tap in the text toggles the pages-left label (see [Chapter progress](#chapter-progress)).
 - The release must land inside the reading area. A press that ends over the header or outside the reader turns nothing.
 - Touch and mouse follow the same rule. Each click turns the page once, so a double-click in a margin turns it twice.
 - The hover arrow buttons stay as a visible affordance for the mouse and sit inside the margin. Their press does not start a margin press, so the page turns exactly once, from the button's click.
+
+### Chapter progress
+
+The label "N pages left in chapter" sits in the bottom-right corner of the reading area, in the gap below the text and above the bottom safe area (see [Safe areas](#safe-areas)). It counts the pages after the last visible page that belong to the current chapter, so on a two-page spread it counts from the right-hand page.
+
+| Input | Result |
+|---|---|
+| Mouse pointer over the reading area | The label fades in after `0.6s`, so passing over the page doesn't flash it |
+| Pointer leaves the reading area | The label fades out |
+| Tap in the text on a touch screen | Shows the label; the next tap hides it |
+
+- The chapter is the deepest table-of-contents entry that starts on or before the visible page, the entry the contents sheet highlights. It ends where the next entry at the same or a shallower level starts, so a subsection doesn't end its chapter early. The last chapter ends at the end of the book.
+- A label reads "1 page left in chapter" for one page and "Last page in chapter" on the chapter's last page. The label is absent when the TOC places no chapter before the visible page.
+- A touch tap that turns a page, closes a selection, or lands on a footnote, image or button doesn't toggle the label. A long press that opens a selection doesn't either.
+- The label updates with the page, and a shown label stays shown across page turns.
+
+The count is computed by `pagesLeftInChapter` in [`lib/chapter-progress.ts`](../apps/client/src/lib/chapter-progress.ts), which is framework-free and tested in `lib/chapter-progress.test.ts`. The hover and tap rules are in `styles.css` and `ReaderPage.tsx`.
+
+### Safe areas
+
+Anything placed at the top or bottom edge of the screen is offset by the system's safe area, so it clears the status bar and the home indicator. The offset is the inset itself, read from `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)`, not a fixed margin: a fixed number fails on devices whose inset differs. Extra space beyond the inset (the gap under the text, the label's offset) is a separate margin added on top.
+
+- Measured on an iPhone in Safari with the Web Inspector probe (see [Measuring the insets](../docs/screenshots.md)): top `0px`, bottom `34px`, left `0px`, right `0px`. The bottom value is the home indicator; the top is 0 in the browser tab.
+- `index.html` declares `viewport-fit=cover`. Without it WebKit reports both insets as 0, so the offsets do nothing on an iPhone.
+- `styles.css` defines `--safe-area-top` and `--safe-area-bottom` once on `:root`. Every edge element uses these variables, not `env()` directly.
+- The app shell (`#app`) takes both insets as padding, so every page is clear of them. The reader header adds the top inset to its own padding, because the reader is `position: fixed` and sits outside that padding. The reader content and the chapter label use the bottom inset.
+- Bottom sheets and modals (explanation, modal, footnote popup, table of contents) add the bottom inset to their own padding, so their background covers the home indicator area.
+- Every new element placed at a screen edge uses these variables. Don't hard-code a top or bottom margin to avoid an overlap.
 
 ### Keyboard
 

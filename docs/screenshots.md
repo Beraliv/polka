@@ -22,11 +22,55 @@ The two books the screenshots show are public domain and committed in `scripts/b
 pnpm screenshots
 ```
 
-Then:
+Each screen keeps exactly one image in `docs/screenshots/`, named with the version it was last changed in. A screen's version only moves when its picture changes, so a release doesn't re-version screens it didn't touch.
 
-1. Look through the new images. The script uses whatever the app currently renders, so check for anything unexpected.
-2. Delete the previous version's images: `rm docs/screenshots/*-<old version>.png`.
-3. Point the README's `<img>` tags at the new version, e.g. `sed -i '' 's/-<old version>\.png/-<new version>.png/g' README.md`.
+Then, for each screen the script saved at the new version:
+
+1. Look through the new image. The script uses whatever the app currently renders, so check for anything unexpected.
+2. Find the screen's previous image, `<Screen>-<older version>.png`, the most recent one before the new version.
+3. If the new image is byte-identical to the previous one (`cmp -s <new> <previous>`), delete the new file and keep the previous image and its version. The previous image is still correct.
+4. Otherwise keep the new image and delete the previous one, so the screen has one file again.
+5. Point the README's `<img>` tag for that screen at the file that is kept. Screens whose image didn't change keep their old version in the README. A version-wide `sed` over the README is wrong for this, since it would re-point unchanged screens.
+
+### WebKit (Safari)
+
+To see the app as Safari renders it, run with `SCREENSHOT_BROWSER=webkit` and a separate output folder:
+
+```bash
+SCREENSHOT_BROWSER=webkit SCREENSHOT_OUTPUT_DIR=/some/scratch/dir pnpm screenshots
+```
+
+The script refuses WebKit without `SCREENSHOT_OUTPUT_DIR`, so it can't overwrite `docs/screenshots/`. WebKit has no Chrome DevTools Protocol, so the two touch-selection screens are skipped. WebKit also paginates the same book slightly differently (font metrics differ), so its page counts don't match the Chromium images.
+
+### Simulating a phone's safe area
+
+`SCREENSHOT_SAFE_AREA="<top>,<bottom>"` (pixels) overrides the app's safe-area variables, so the screenshots show the layout a phone with those insets would give. Headless browsers always report 0, so the default is `0,0`:
+
+```bash
+SCREENSHOT_BROWSER=webkit SCREENSHOT_SAFE_AREA=0,34 SCREENSHOT_OUTPUT_DIR=/some/dir pnpm screenshots
+```
+
+### Measuring the insets on a phone
+
+The values in [specs/navigation.md](../specs/navigation.md) were read on a real iPhone:
+
+1. Serve the dev server to the phone: `pnpm --filter @polka/client exec vite --host`, then open `http://<your-mac-ip>:<port>` in Safari on the phone. Both devices must be on the same Wi-Fi.
+2. On the phone, turn on Settings → Safari → Advanced → Web Inspector. Connect it to the Mac with a cable.
+3. On the Mac, open Safari → Develop → the phone → the Polka tab, and paste this into the console:
+
+```js
+const probe = document.createElement('div');
+probe.style.cssText =
+  'position:fixed;top:0;left:0;visibility:hidden;' +
+  'padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);' +
+  'padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);';
+document.body.append(probe);
+const style = getComputedStyle(probe);
+console.log({ top: style.paddingTop, bottom: style.paddingBottom, left: style.paddingLeft, right: style.paddingRight });
+probe.remove();
+```
+
+All `0px` means the page is missing `viewport-fit=cover` or is an old build.
 
 ## Adding or changing a screen
 

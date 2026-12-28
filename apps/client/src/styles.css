@@ -24,6 +24,11 @@
   --page-horizontal-gap: 2rem;
   --page-vertical-gap: 1.75rem;
   --reader-page-vertical-gap: 1.75rem;
+  /* The parts of the screen the system uses: the status bar at the top and the home
+     indicator at the bottom. Anything at those edges is offset by these. They are 0
+     unless index.html declares viewport-fit=cover. */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 html,
@@ -58,6 +63,8 @@ body {
   display: flex;
   flex-direction: column;
   position: relative;
+  padding-top: var(--safe-area-top);
+  padding-bottom: var(--safe-area-bottom);
 }
 
 button {
@@ -371,13 +378,14 @@ a {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: var(--reader-page-vertical-gap) 2rem 0.5rem;
+  padding: calc(var(--safe-area-top) + var(--reader-page-vertical-gap)) 2rem 0.5rem;
   flex-shrink: 0;
 }
 
 .reader-book-title {
   flex: 1;
   font-size: 0.85rem;
+  text-align: center;
   font-weight: 500;
   color: var(--text-muted);
   white-space: nowrap;
@@ -399,7 +407,7 @@ a {
      turn the page, so the browser must not claim them. */
   touch-action: pan-y;
   overflow: hidden;
-  padding: 0.75rem 2rem var(--reader-page-vertical-gap);
+  padding: 0.75rem 2rem calc(var(--safe-area-bottom) + var(--reader-page-vertical-gap));
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.05rem;
   line-height: 1.85;
@@ -460,6 +468,30 @@ a {
 }
 .reader-nav-overlay--next {
   right: 0.375rem;
+}
+
+/* The bottom band of the reading area: the page number in the controls view, the pages
+   left in the chapter in the immersive view. It sits in the bottom gap above the safe
+   area, so it never changes the size of the page. */
+.reader-bottom-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-area-bottom) + 0.4rem);
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* The immersive view hides the controls but keeps their space, so the title stays
+   centred and the header keeps its height. The title is centred in both views, which
+   works because the back and contents buttons are the same width. */
+.reader--immersive .reader-control {
+  visibility: hidden;
 }
 
 .reader-loading {
@@ -621,7 +653,7 @@ h5.reader-section-title {
   width: 100%;
   max-width: 600px;
   max-height: 70vh;
-  padding: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+  padding: 12px 0 calc(var(--safe-area-bottom) + 0.5rem);
   display: flex;
   flex-direction: column;
 }
@@ -704,6 +736,7 @@ h5.reader-section-title {
   display: flex;
   flex-direction: column;
   box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+  padding-bottom: var(--safe-area-bottom);
   /* Springs back when a swipe down is let go too early. */
   transition: transform 0.2s ease-out;
 }
@@ -743,7 +776,7 @@ h5.reader-section-title {
 .explanation-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 1rem calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+  padding: 4px 1rem calc(var(--safe-area-bottom) + 1.5rem);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -860,7 +893,7 @@ h5.reader-section-title {
   border-radius: var(--radius) var(--radius) 0 0;
   width: calc(100% - 2rem);
   max-width: 600px;
-  padding: 20px 1rem calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+  padding: 20px 1rem calc(var(--safe-area-bottom) + 1.5rem);
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -928,7 +961,7 @@ h5.reader-section-title {
 
 .image-fullscreen-close {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(var(--safe-area-top) + 12px);
   right: 12px;
   width: 36px;
   height: 36px;
@@ -1150,6 +1183,7 @@ h5.reader-section-title {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-bottom: var(--safe-area-bottom);
 }
 
 .modal-header {

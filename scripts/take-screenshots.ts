@@ -8,10 +8,22 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium, type CDPSession, type Page, type Route } from 'playwright';
+import { chromium, webkit, type CDPSession, type Page, type Route } from 'playwright';
 
 const repoRoot = join(import.meta.dirname, '..');
 const screenshotsDir = join(repoRoot, 'docs', 'screenshots');
+// SCREENSHOT_BROWSER=webkit renders with WebKit (Safari's engine) to see the app the way
+// iPhone Safari shows it. WebKit has no Chrome DevTools Protocol, so the touch selection
+// screens are skipped. Its images go to SCREENSHOT_OUTPUT_DIR, never docs/screenshots.
+const browserEngine = process.env.SCREENSHOT_BROWSER ?? 'chromium';
+const outputDir = process.env.SCREENSHOT_OUTPUT_DIR ?? screenshotsDir;
+// SCREENSHOT_SAFE_AREA="<top>,<bottom>" in pixels simulates a phone's safe area, e.g.
+// "0,34" for an iPhone's home indicator. The app reads the inset only through its
+// --safe-area-* variables, so overriding them shows the layout a phone would give.
+// Headless browsers report 0 for env(safe-area-inset-*), so the default is 0,0.
+const safeAreaOverride = (process.env.SCREENSHOT_SAFE_AREA ?? '0,0').split(',').map(Number);
+const simulatedSafeAreaTop = safeAreaOverride[0] ?? 0;
+const simulatedSafeAreaBottom = safeAreaOverride[1] ?? 0;
 // Public-domain books committed with the script; see books/README.md for
 // where they come from.
 const booksDir = join(import.meta.dirname, 'books');
@@ -140,11 +152,37 @@ async function settle(page: Page) {
   await page.waitForTimeout(500);
 }
 
+// The home indicator is drawn by iOS, not the page, so a headless browser never shows
+// it. When a safe area is simulated, a drawn stand-in is added for the picture only; it
+// is removed again straight after the capture and doesn't affect the layout.
+async function drawHomeIndicator(page: Page) {
+  await page.evaluate(() => {
+    const indicator = document.createElement('div');
+    indicator.id = 'simulated-home-indicator';
+    indicator.style.cssText =
+      'position:fixed;bottom:8px;left:50%;transform:translateX(-50%);' +
+      'width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,0.75);' +
+      'pointer-events:none;z-index:2147483647;';
+    document.body.append(indicator);
+  });
+}
+
+async function removeHomeIndicator(page: Page) {
+  await page.evaluate(() => document.getElementById('simulated-home-indicator')?.remove());
+}
+
 async function capture({ page, name }: { page: Page; name: string }) {
   await settle(page);
   const clientVersion = await readVersion('client');
-  const filePath = join(screenshotsDir, `${name}-${clientVersion}.png`);
+  const filePath = join(outputDir, `${name}-${clientVersion}.png`);
+  const showsHomeIndicator = simulatedSafeAreaBottom > 0;
+  if (showsHomeIndicator) {
+    await drawHomeIndicator(page);
+  }
   await page.screenshot({ path: filePath });
+  if (showsHomeIndicator) {
+    await removeHomeIndicator(page);
+  }
   console.log(`saved ${filePath}`);
 }
 
@@ -167,6 +205,43 @@ async function jumpToChapter({ page, title }: { page: Page; title: RegExp }) {
     .first()
     .click();
   await page.locator('.toc-overlay').waitFor({ state: 'detached' });
+}
+
+// The controls switch back to the immersive view a few seconds after they show. So an
+// immersive capture waits for that countdown to finish, and a controls capture taps to the
+// controls (if needed) and is taken straight away, before the countdown can end.
+async function setReaderView({ page, view }: { page: Page; view: 'controls' | 'immersive' }) {
+  if (view === 'immersive') {
+    await page.locator('.reader--immersive').waitFor();
+    return;
+  }
+  if ((await page.locator('.reader--immersive').count()) > 0) {
+    await tapPlainText(page);
+  }
+  await page.locator('.reader--immersive').waitFor({ state: 'detached' });
+}
+
+// Taps a spot of plain text. A fixed point can land on an image or a footnote, and
+// those taps do something else, so the spot is looked up in the page first.
+async function tapPlainText(page: Page) {
+  const point = await page.evaluate(() => {
+    for (const paragraph of document.querySelectorAll('.reader-page .reader-paragraph')) {
+      const rect = paragraph.getBoundingClientRect();
+      for (let y = rect.top + 8; y < rect.bottom; y += 12) {
+        for (let x = rect.left + 8; x < rect.right; x += 24) {
+          const hit = document.elementFromPoint(x, y);
+          if (hit && paragraph.contains(hit) && !hit.closest('button, a, img')) {
+            return { x, y };
+          }
+        }
+      }
+    }
+    return null;
+  });
+  if (!point) {
+    throw new Error('No plain text on screen to tap');
+  }
+  await page.touchscreen.tap(point.x, point.y);
 }
 
 // Footnote links render with zero height, so Playwright's visibility checks
@@ -310,8 +385,14 @@ async function selectTextByTouch({ page, cdp }: { page: Page; cdp: CDPSession })
 
 async function main() {
   const serverVersion = await readVersion('server');
+  if (browserEngine !== 'chromium' && browserEngine !== 'webkit') {
+    throw new Error(`SCREENSHOT_BROWSER must be chromium or webkit, not ${browserEngine}`);
+  }
+  if (browserEngine === 'webkit' && outputDir === screenshotsDir) {
+    throw new Error('Set SCREENSHOT_OUTPUT_DIR for WebKit so the README images are not overwritten');
+  }
   const devServer = await startDevServer();
-  const browser = await chromium.launch();
+  const browser = await (browserEngine === 'webkit' ? webkit : chromium).launch();
   try {
     const context = await browser.newContext({
       viewport: phoneViewport,
@@ -320,6 +401,17 @@ async function main() {
       hasTouch: true,
       colorScheme: 'dark',
     });
+    // Applied on DOMContentLoaded, after the app's stylesheet, so this overrides it.
+    await context.addInitScript(
+      ({ top, bottom }: { top: number; bottom: number }) => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = `:root { --safe-area-top: ${top}px; --safe-area-bottom: ${bottom}px; }`;
+          document.head.append(style);
+        });
+      },
+      { top: simulatedSafeAreaTop, bottom: simulatedSafeAreaBottom },
+    );
     // Matched on the path prefix rather than a `**/api/**` glob, which would
     // also catch the dev server's source modules under src/lib/api/.
     await context.route(
@@ -327,7 +419,8 @@ async function main() {
       (route) => answerApiRequest(route, serverVersion),
     );
     const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
+    // Only Chromium exposes the DevTools Protocol that the touch selection needs.
+    const cdp = browserEngine === 'chromium' ? await context.newCDPSession(page) : null;
 
     await page.goto(appUrl);
     await page.locator('.empty-state').waitFor();
@@ -337,21 +430,36 @@ async function main() {
     // In this edition the title starts with an illustration caption:
     // "“Protested he must be entirely mistaken.” CHAPTER XXIII."
     await jumpToChapter({ page, title: /\bCHAPTER XXIII\.$/ });
+    await setReaderView({ page, view: 'controls' });
     await capture({ page, name: 'ReaderPage-epub' });
 
     await addBookFromDevice({ page, bookPath: fb2BookPath });
     // Part 1, Chapter X, which has footnotes translating French phrases.
     await jumpToChapter({ page, title: /^X\.$/ });
+    // Immersive view: title and pages left in chapter only.
+    await setReaderView({ page, view: 'immersive' });
+    await capture({ page, name: 'ReaderPageWithChapterProgress-fb2' });
+    // Captured before the footnote step, which turns pages to reach a footnote on some
+    // engines and would move the page the picture shows.
+    await setReaderView({ page, view: 'controls' });
     await capture({ page, name: 'ReaderPage-fb2' });
 
-    await selectTextByTouch({ page, cdp });
-    await capture({ page, name: 'ReaderPageWithSelection-fb2' });
+    // Selecting text or opening an overlay holds the controls, so the countdown doesn't
+    // end under the selection, contents or footnote steps.
 
-    await page.getByRole('button', { name: 'Explain' }).click();
-    await page.locator('.explanation-text').waitFor();
-    await capture({ page, name: 'ReaderPageWithExplanation-fb2' });
-    await page.keyboard.press('Escape');
+    if (cdp) {
+      await selectTextByTouch({ page, cdp });
+      await capture({ page, name: 'ReaderPageWithSelection-fb2' });
 
+      await page.getByRole('button', { name: 'Explain' }).click();
+      await page.locator('.explanation-text').waitFor();
+      await capture({ page, name: 'ReaderPageWithExplanation-fb2' });
+      await page.keyboard.press('Escape');
+    } else {
+      console.log('Skipped the touch selection and explanation screens: WebKit has no DevTools Protocol');
+    }
+
+    await setReaderView({ page, view: 'controls' });
     await page.getByRole('button', { name: 'Table of contents' }).click();
     await page.locator('.toc-entry.active').waitFor();
     await capture({ page, name: 'ReaderPageWithContents-fb2' });
@@ -360,6 +468,7 @@ async function main() {
     await openFootnoteOnCurrentOrLaterPage(page);
     await capture({ page, name: 'ReaderPageWithFootnote-fb2' });
     await page.keyboard.press('Escape');
+
 
     await page.goto(appUrl);
     await page.locator('.shelf').first().waitFor();

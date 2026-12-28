@@ -40,10 +40,51 @@ There is no time limit: a slow drag is still a swipe. A swipe can start anywhere
 
 - A margin is a strip of `MARGIN_ZONE_REM` (2rem, following the font size) at the left and right edge of the reading area. In two-page view the margins are the outer edges of the spread, not the edges of each page.
 - A press counts as a tap or click when the pointer moves no further than `TAP_MOVE_TOLERANCE_PX` (10) between press and release. A press that moves further is a swipe or a drag, never a tap.
-- Taps and clicks in the text area do nothing. They keep their own meaning: footnote markers, images, and dismissing a selection.
+- Taps and clicks in the text area don't turn the page. They keep their own meaning: footnote markers, images, and dismissing a selection. Any other tap or click in the text switches the reader view (see [Reader views](#reader-views)).
 - The release must land inside the reading area. A press that ends over the header or outside the reader turns nothing.
 - Touch and mouse follow the same rule. Each click turns the page once, so a double-click in a margin turns it twice.
 - The hover arrow buttons stay as a visible affordance for the mouse and sit inside the margin. Their press does not start a margin press, so the page turns exactly once, from the button's click.
+
+### Reader views
+
+The reader has two views over the same text. The text, its font size and its pagination are the same in both; only the bars above and below it change.
+
+| View | Screen | Top | Bottom |
+|---|---|---|---|
+| Controls | `ReaderPage` | Back button, book title centred, contents button | Page number "N / total", centred |
+| Immersive | `ReaderPageWithChapterProgress` | Book title, centred | Pages left in chapter, centred |
+
+- A book opens in the controls view. Whenever the controls show, the view switches back to the immersive view after `IMMERSIVE_DELAY_MS` (3 seconds), so the controls only stay while the reader is using them.
+- A tap or click in the text switches between the two views. It follows the same exclusions as a margin tap: footnote markers, images, buttons, and dismissing a selection don't switch the view. A click that is part of a double-click (or a longer multi-click) doesn't either, since a double-click selects a word.
+- A tap in the immersive view shows the controls and starts the delay again. A tap in the controls view switches to the immersive view at once.
+- The delay runs only while the controls show, the text is on screen, and no overlay or selection is open. Closing an overlay, clearing a selection, or repaginating after a resize starts it again with the full delay, so the controls never disappear under an open overlay.
+- A press that starts a selection (a long press or a mouse drag) never switches the view.
+- Switching never re-paginates. The header and the bottom band keep their height in both views; the elements that a view hides keep their space and become invisible. The book title is centred in both views, which works because the back and contents buttons are the same width. This keeps the page breaks, and the position in the text, unchanged.
+- The view is not saved. Every time a book is opened, it starts in the controls view.
+- While an overlay (footnote, image, contents, explanation) or a selection is open, taps don't switch the view.
+- On a mouse, the view switches on click; nothing appears on hover except the prev/next arrow buttons, as before.
+
+### Chapter progress
+
+In the immersive view, the bottom of the reading area shows "N pages left in chapter", centred, above the bottom safe area (see [Safe areas](#safe-areas)). The controls view shows the page number there instead, so the two never appear together. The label is always visible in the immersive view, with no hover or tap of its own.
+
+- It counts the pages after the last visible page that belong to the current chapter, so on a two-page spread it counts from the right-hand page.
+- The chapter is the deepest table-of-contents entry that starts on or before the visible page, the entry the contents sheet highlights. It ends where the next entry at the same or a shallower level starts, so a subsection doesn't end its chapter early. The last chapter ends at the end of the book.
+- A label reads "1 page left in chapter" for one page and "Last page in chapter" on the chapter's last page. The label is absent when the TOC places no chapter before the visible page.
+- The label updates with the page.
+
+The count is computed by `pagesLeftInChapter` in [`lib/chapter-progress.ts`](../apps/client/src/lib/chapter-progress.ts), which is framework-free and tested in `lib/chapter-progress.test.ts`. The view switching is in `ReaderPage.tsx`, and the bar layout is in `styles.css`.
+
+### Safe areas
+
+Anything placed at the top or bottom edge of the screen is offset by the system's safe area, so it clears the status bar and the home indicator. The offset is the inset itself, read from `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)`, not a fixed margin: a fixed number fails on devices whose inset differs. Extra space beyond the inset (the gap under the text, the label's offset) is a separate margin added on top.
+
+- Measured on an iPhone in Safari with the Web Inspector probe (see [Measuring the insets](../docs/screenshots.md)): top `0px`, bottom `34px`, left `0px`, right `0px`. The bottom value is the home indicator; the top is 0 in the browser tab.
+- `index.html` declares `viewport-fit=cover`. Without it WebKit reports both insets as 0, so the offsets do nothing on an iPhone.
+- `styles.css` defines `--safe-area-top` and `--safe-area-bottom` once on `:root`. Every edge element uses these variables, not `env()` directly.
+- The app shell (`#app`) takes both insets as padding, so every page is clear of them. The reader header adds the top inset to its own padding, because the reader is `position: fixed` and sits outside that padding. The reader content, the page number and the pages-left label use the bottom inset.
+- Bottom sheets and modals (explanation, modal, footnote popup, table of contents) add the bottom inset to their own padding, so their background covers the home indicator area.
+- Every new element placed at a screen edge uses these variables. Don't hard-code a top or bottom margin to avoid an overlap.
 
 ### Keyboard
 

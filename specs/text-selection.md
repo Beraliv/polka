@@ -63,7 +63,7 @@ The search engine is a fixed default with no setting yet. Searching sends the se
 A selection lives only as long as the page it was made on. It closes when:
 
 - **the visible page changes** in any way: turning the page, the arrow keys, the TOC, or the book being re-paginated (for example on resize or rotation);
-- **the user taps or clicks elsewhere** in the reading area. A tap only dismisses and doesn't also turn the page; a mouse press also starts a new drag selection. The prev/next arrow buttons are the exception: they dismiss and turn the page;
+- **the user taps or clicks elsewhere** in the reading area. A tap only dismisses and doesn't also turn the page or switch the reader view; a mouse press also starts a new drag selection. The prev/next arrow buttons are the exception: they dismiss and turn the page;
 - **Escape** is pressed, after any open image, footnote or TOC, but before it would leave the reader;
 - **an action runs** (Copy, Search in Web, Explain).
 

@@ -28,8 +28,9 @@ import {
   isAnyAiProviderAvailable,
   resolveEffectiveAiProvider,
 } from '../lib/resolve-effective-ai-provider.ts';
-import { createPageNavigation } from '../lib/create-page-navigation.ts';
-import { TAP_MOVE_TOLERANCE_PX } from '../lib/page-navigation.ts';
+import { createPageNavigation, marginWidthPx } from '../lib/create-page-navigation.ts';
+import { pagesLeftInChapter } from '../lib/chapter-progress.ts';
+import { marginTurn, TAP_MOVE_TOLERANCE_PX } from '../lib/page-navigation.ts';
 import {
   parseBook,
   decodeImageAssets,
@@ -60,6 +61,9 @@ import { formatDuration } from '../lib/formatDuration.ts';
 
 // How long a touch must hold still on a word before it starts a selection.
 const LONG_PRESS_MS = 450;
+
+// How long a freshly opened book shows its controls before switching to the immersive view.
+const IMMERSIVE_DELAY_MS = 3000;
 
 // Internal token for pagination: words (optionally styled) or atomic note references.
 type Token = { text: string; style?: TextStyle } | NoteRef;
@@ -533,6 +537,14 @@ export function ReaderPage() {
   const selectionManager = createSelectionManager();
   const explanationManager = createExplanationManager();
 
+  // true: the controls view (back, contents, page number). false: the immersive view
+  // (title and pages left in chapter only). Switches on a tap, and once on opening.
+  const [isReaderControlsVisible, setIsReaderControlsVisible] = createSignal(true);
+  let immersiveDelayTimer: ReturnType<typeof setTimeout> | undefined;
+  // Recorded on press, because the page turn or selection change that a press
+  // causes has already happened by the time its click fires.
+  let tapCandidate: { x: number; y: number; startedWithSelection: boolean } | null = null;
+
   // Page-turn overlays sit over the page, so neither gestures nor keys may
   // turn the page underneath them.
   const isOverlayOpen = () =>
@@ -555,8 +567,72 @@ export function ReaderPage() {
   });
 
   function handleContentPointerDown(event: PointerEvent) {
+    tapCandidate = {
+      x: event.clientX,
+      y: event.clientY,
+      startedWithSelection: selectionManager.activeSelection() !== null,
+    };
     pageNavigation.pressStart(event);
     selectionManager.selectByPointerDrag(event);
+  }
+
+  // The controls switch back to the immersive view after IMMERSIVE_DELAY_MS. The countdown
+  // runs only while the controls show, the text is on screen and no overlay or selection
+  // is open. Each time it starts running it restarts from the full delay, so a tap, a
+  // closed overlay or a repagination gives the controls the whole delay again.
+  const isImmersiveDelayRunning = () =>
+    ready() &&
+    isReaderControlsVisible() &&
+    !isOverlayOpen() &&
+    selectionManager.activeSelection() === null;
+  createEffect(
+    on(isImmersiveDelayRunning, (isRunning) => {
+      clearTimeout(immersiveDelayTimer);
+      if (isRunning) {
+        immersiveDelayTimer = setTimeout(
+          () => setIsReaderControlsVisible(false),
+          IMMERSIVE_DELAY_MS,
+        );
+      }
+    }),
+  );
+
+  // A tap or click in the text switches the view, unless it is a margin turn, a
+  // selection change, a press on a footnote, image or button, or part of a multi-click
+  // (a double-click selects a word). A long press that opened a selection leaves one
+  // open by the time the click fires, so it is skipped too.
+  function handleContentClick(event: MouseEvent) {
+    const candidate = tapCandidate;
+    tapCandidate = null;
+    if (!candidate || candidate.startedWithSelection || selectionManager.activeSelection()) {
+      return;
+    }
+    if (event.detail > 1) {
+      return;
+    }
+    if (isOverlayOpen()) {
+      return;
+    }
+    const movedFarEnough =
+      Math.abs(event.clientX - candidate.x) > TAP_MOVE_TOLERANCE_PX ||
+      Math.abs(event.clientY - candidate.y) > TAP_MOVE_TOLERANCE_PX;
+    if (movedFarEnough) {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest('button, a, img')) {
+      return;
+    }
+    if (
+      contentEl &&
+      marginTurn({
+        x: event.clientX,
+        areaRect: contentEl.getBoundingClientRect(),
+        marginWidthPx: marginWidthPx(),
+      })
+    ) {
+      return;
+    }
+    setIsReaderControlsVisible(!isReaderControlsVisible());
   }
 
   function explainSelection() {
@@ -711,6 +787,7 @@ export function ReaderPage() {
     const originalLang = document.documentElement.lang;
     onCleanup(() => {
       document.documentElement.lang = originalLang;
+      clearTimeout(immersiveDelayTimer);
     });
 
     type InitialPosition = { fraction: number; smbPath: string | undefined };
@@ -914,11 +991,33 @@ export function ReaderPage() {
       : `${firstPageNumber}`;
   };
 
+  // Empty until the book is paginated, and when the TOC places no chapter yet.
+  const chapterProgressLabel = (): string | null => {
+    if (!ready()) {
+      return null;
+    }
+    const pagesLeft = pagesLeftInChapter({
+      chapterStarts: tocEntries(),
+      lastVisiblePageIndex: lastVisiblePageNumber() - 1,
+      totalPages: total(),
+    });
+    if (pagesLeft === null) {
+      return null;
+    }
+    if (pagesLeft === 0) {
+      return i18n('reader.lastPageInChapter');
+    }
+    if (pagesLeft === 1) {
+      return i18n('reader.onePageLeftInChapter');
+    }
+    return i18n('reader.pagesLeftInChapter', { count: pagesLeft });
+  };
+
   return (
-    <div class="reader">
+    <div class="reader" classList={{ 'reader--immersive': !isReaderControlsVisible() }}>
       <div class="reader-header">
         <button
-          class="icon-btn"
+          class="icon-btn reader-control"
           onClick={() => navigate('/')}
           title={i18n('reader.backTooltip')}
           aria-label={i18n('reader.backTooltip')}
@@ -926,13 +1025,8 @@ export function ReaderPage() {
           <ChevronLeftIcon />
         </button>
         <span class="reader-book-title">{book()?.name ?? ''}</span>
-        <Show when={ready()}>
-          <span class="reader-page-info">
-            {pageRangeLabel()} / {total()}
-          </span>
-        </Show>
         <button
-          class="icon-btn"
+          class="icon-btn reader-control"
           onClick={openToc}
           disabled={!ready() || tocEntries().length === 0}
           title={i18n('reader.tocTooltip')}
@@ -949,6 +1043,7 @@ export function ReaderPage() {
         onTouchMove={handleContentTouchMove}
         onTouchEnd={handleContentTouchEnd}
         onPointerDown={handleContentPointerDown}
+        onClick={handleContentClick}
         onDblClick={selectionManager.selectWordOnDoubleClick}
       >
         <PageNavigationButtons
@@ -984,6 +1079,23 @@ export function ReaderPage() {
                 />
               </Show>
             </div>
+          </Show>
+        </div>
+
+        <div class="reader-bottom-band">
+          <Show
+            when={isReaderControlsVisible()}
+            fallback={
+              <Show when={chapterProgressLabel()}>
+                {(label) => <span class="chapter-progress">{label()}</span>}
+              </Show>
+            }
+          >
+            <Show when={ready()}>
+              <span class="reader-page-info">
+                {pageRangeLabel()} / {total()}
+              </span>
+            </Show>
           </Show>
         </div>
 

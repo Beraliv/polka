@@ -10,7 +10,7 @@ type CreatePageNavigationOptions = {
 };
 
 // The margin is a rem size, so it follows the reader's font-size setting.
-function marginWidthPx(): number {
+export function marginWidthPx(): number {
   return MARGIN_ZONE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
 }
 

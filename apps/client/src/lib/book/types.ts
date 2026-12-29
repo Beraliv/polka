@@ -6,17 +6,18 @@ export type NoteRef = { noteId: string; label: string };
 
 /**
  * Inline text styling shared by every book format. The FB2 parser maps
- * <emphasis>/<strong> onto these flags; an EPUB parser can map
- * <em>/<i>/<strong>/<b> onto the same flags. Add new fields here to support
- * more inline styles across formats.
+ * <emphasis>/<strong>/<strikethrough> onto these flags; the EPUB parser maps
+ * <em>/<i>/<strong>/<b>/<s>/<strike>/<del> onto the same flags. Add new fields
+ * here to support more inline styles across formats.
  */
 export type TextStyle = {
   italic?: boolean;
   bold?: boolean;
+  strikethrough?: boolean;
 };
 
 export function hasAnyStyle(style: TextStyle): boolean {
-  return Boolean(style.italic || style.bold);
+  return Boolean(style.italic || style.bold || style.strikethrough);
 }
 
 /** A run of paragraph text carrying at least one TextStyle flag. */

@@ -7,9 +7,13 @@ import { parseFB2 } from './fb2-parser.ts';
 const COVER_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-type BuildTestFb2Options = { coverpage?: string; binaries?: string };
+type BuildTestFb2Options = { coverpage?: string; binaries?: string; paragraphs?: string };
 
-function buildTestFb2({ coverpage, binaries }: BuildTestFb2Options = {}): ArrayBuffer {
+function buildTestFb2({
+  coverpage,
+  binaries,
+  paragraphs = '<p>First paragraph.</p>',
+}: BuildTestFb2Options = {}): ArrayBuffer {
   const xml = `<?xml version="1.0" encoding="utf-8"?>
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
   <description>
@@ -21,7 +25,7 @@ function buildTestFb2({ coverpage, binaries }: BuildTestFb2Options = {}): ArrayB
     </title-info>
   </description>
   <body>
-    <section><title><p>Chapter 1</p></title><p>First paragraph.</p></section>
+    <section><title><p>Chapter 1</p></title>${paragraphs}</section>
   </body>
   ${binaries ?? ''}
 </FictionBook>`;
@@ -36,6 +40,21 @@ describe('parseFB2', () => {
     expect(parsed.title).toBe('Test Book');
     expect(parsed.author).toBe('Test Author');
     expect(parsed.lang).toBe('en');
+  });
+
+  it('parses strikethrough, alone and combined with other styles', () => {
+    const parsed = parseFB2(
+      buildTestFb2({
+        paragraphs: '<p>Kept <strikethrough>struck <strong>both</strong></strikethrough></p>',
+      }),
+    );
+    expect(parsed.sections[0]?.paragraphs).toEqual([
+      [
+        'Kept ',
+        { text: 'struck ', style: { strikethrough: true } },
+        { text: 'both', style: { strikethrough: true, bold: true } },
+      ],
+    ]);
   });
 
   it('extracts the coverpage image as the cover', () => {

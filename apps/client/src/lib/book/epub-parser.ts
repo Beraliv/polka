@@ -475,6 +475,7 @@ function collectNotes(spineDocuments: SpineDocument[]): NoteCollection {
 
 const ITALIC_TAGS = new Set(['em', 'i']);
 const BOLD_TAGS = new Set(['strong', 'b']);
+const STRIKETHROUGH_TAGS = new Set(['s', 'strike', 'del']);
 
 type ParseInlineContentOptions = {
   element: Element;
@@ -483,7 +484,7 @@ type ParseInlineContentOptions = {
 };
 
 // Walks the inline content of a paragraph-like element, tracking the style
-// accumulated from enclosing <em>/<i>/<strong>/<b> elements and emitting
+// accumulated from enclosing italic, bold and strikethrough elements and emitting
 // NoteRef spans for recognized footnote anchors.
 function parseInlineContent({
   element,
@@ -516,6 +517,9 @@ function parseInlineContent({
       }
       if (BOLD_TAGS.has(tag)) {
         childStyle = { ...childStyle, bold: true };
+      }
+      if (STRIKETHROUGH_TAGS.has(tag)) {
+        childStyle = { ...childStyle, strikethrough: true };
       }
       segments.push(
         ...parseInlineContent({ element: child, inheritedStyle: childStyle, noteRefByAnchor }),

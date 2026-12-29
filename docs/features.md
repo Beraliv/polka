@@ -13,6 +13,7 @@ Small features per book format, as implemented in `apps/client/src/lib/book`.
 | Paragraph text | ✅ `<p>` | ✅ `<p>`, `<li>` |
 | Verse & wrapped blocks (poem, epigraph, cite) | ✅ `<v>` and descendants | ✅ bare-text `<blockquote>` |
 | Inline italic / bold | ✅ `<emphasis>` / `<strong>` | ✅ `<em>` / `<i>` / `<strong>` / `<b>` |
+| Inline strikethrough | ✅ `<strikethrough>` | ✅ `<s>` / `<strike>` / `<del>` |
 | Footnote popups | ✅ `<a type="note">` + notes body | ✅ `epub:type="noteref"` + endnote heuristics |
 | Images | ✅ `<binary>` base64 → data URL | ✅ `<img src>`, inline or standalone |
 | Cover image on the book card | ✅ `<coverpage>` → `<binary>` | ✅ OPF `properties="cover-image"` or `<meta name="cover">` |

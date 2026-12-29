@@ -268,6 +268,22 @@ describe('parseEPUB', () => {
     expect(styled).toContainEqual({ text: 'bold words', style: { bold: true } });
   });
 
+  it.each(['s', 'strike', 'del'])('parses <%s> as strikethrough', (tag) => {
+    const parsed = parseEPUB(
+      zipToBuffer({
+        'META-INF/container.xml': strToU8(CONTAINER_XML),
+        'OEBPS/content.opf': strToU8(CONTENT_OPF),
+        'OEBPS/chapter1.xhtml': strToU8(
+          `<html><body><p>Kept <${tag}>struck</${tag}></p></body></html>`,
+        ),
+      }),
+    );
+    expect(contentParagraphs(parsed)[0]).toEqual([
+      'Kept ',
+      { text: 'struck', style: { strikethrough: true } },
+    ]);
+  });
+
   it('turns epub:type="noteref" links into note references with popup content', () => {
     const parsed = parseEPUB(buildTestEpub());
     const noteRef = allNoteRefs(parsed).find((ref) => ref.label === '1');

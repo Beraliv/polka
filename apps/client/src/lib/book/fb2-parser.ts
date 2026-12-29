@@ -36,7 +36,7 @@ function getTitle(section: Element): string | undefined {
 type ParseInlineContentOptions = { element: Element; inheritedStyle: TextStyle };
 
 // Walks the inline content of a paragraph-like element, tracking the style
-// accumulated from enclosing <emphasis>/<strong> elements.
+// accumulated from enclosing <emphasis>/<strong>/<strikethrough> elements.
 function parseInlineContent({ element, inheritedStyle }: ParseInlineContentOptions): Paragraph {
   const segments: Paragraph = [];
   for (const node of element.childNodes) {
@@ -71,6 +71,13 @@ function parseInlineContent({ element, inheritedStyle }: ParseInlineContentOptio
           ...parseInlineContent({
             element: child,
             inheritedStyle: { ...inheritedStyle, bold: true },
+          }),
+        );
+      } else if (tag === 'strikethrough') {
+        segments.push(
+          ...parseInlineContent({
+            element: child,
+            inheritedStyle: { ...inheritedStyle, strikethrough: true },
           }),
         );
       } else {

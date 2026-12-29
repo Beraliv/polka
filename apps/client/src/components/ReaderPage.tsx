@@ -93,7 +93,8 @@ function tokenize(paragraph: Paragraph): Token[] {
 function sameStyle(first: TextStyle | undefined, second: TextStyle | undefined): boolean {
   return (
     Boolean(first?.italic) === Boolean(second?.italic) &&
-    Boolean(first?.bold) === Boolean(second?.bold)
+    Boolean(first?.bold) === Boolean(second?.bold) &&
+    Boolean(first?.strikethrough) === Boolean(second?.strikethrough)
   );
 }
 
@@ -121,12 +122,18 @@ function tokensToRich(tokens: Token[]): Paragraph {
       continue;
     }
     if (textBuffer && !sameStyle(bufferStyle, token.style)) {
-      // Keep the word gap visible across a style boundary.
-      textBuffer += ' ';
+      // Keep the word gap visible across a style boundary. After struck-through
+      // text the gap goes to the next run, or the line would stick out past the word.
+      const isGapInNextRun = bufferStyle?.strikethrough && !token.style?.strikethrough;
+      if (!isGapInNextRun) {
+        textBuffer += ' ';
+      }
       flushTextBuffer();
+      textBuffer = isGapInNextRun ? ` ${token.text}` : token.text;
+    } else {
+      textBuffer += (textBuffer ? ' ' : '') + token.text;
     }
     bufferStyle = token.style;
-    textBuffer += (textBuffer ? ' ' : '') + token.text;
   }
   flushTextBuffer();
   return segments;
@@ -154,6 +161,11 @@ function appendRichText({ element, segments }: AppendRichTextOptions): void {
         const emEl = document.createElement('em');
         host.append(emEl);
         host = emEl;
+      }
+      if (segment.style.strikethrough) {
+        const strikethroughEl = document.createElement('s');
+        host.append(strikethroughEl);
+        host = strikethroughEl;
       }
       host.append(segment.text);
     }
@@ -493,7 +505,12 @@ function PageContent(props: PageContentProps) {
                         </button>
                       );
                     }
-                    const italicText = span.style.italic ? <em>{span.text}</em> : <>{span.text}</>;
+                    const struckText = span.style.strikethrough ? (
+                      <s>{span.text}</s>
+                    ) : (
+                      <>{span.text}</>
+                    );
+                    const italicText = span.style.italic ? <em>{struckText}</em> : struckText;
                     return span.style.bold ? <strong>{italicText}</strong> : italicText;
                   }}
                 </For>

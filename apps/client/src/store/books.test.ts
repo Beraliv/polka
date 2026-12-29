@@ -3,11 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SMBConfigSummary } from '@polka/shared';
 
+const fetchServerVersionMock = vi.fn();
 const fetchSMBConfigMock = vi.fn();
 const saveSMBConfigMock = vi.fn();
 const deleteSMBConfigMock = vi.fn();
 
 vi.mock('../lib/api', () => ({
+  fetchServerVersion: () => fetchServerVersionMock(),
   fetchSMBConfig: (...args: unknown[]) => fetchSMBConfigMock(...args),
   saveSMBConfig: (...args: unknown[]) => saveSMBConfigMock(...args),
   deleteSMBConfig: (...args: unknown[]) => deleteSMBConfigMock(...args),
@@ -25,6 +27,7 @@ let setItemSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   localStorage.clear();
   vi.resetModules();
+  fetchServerVersionMock.mockReset();
   fetchSMBConfigMock.mockReset();
   saveSMBConfigMock.mockReset();
   deleteSMBConfigMock.mockReset();
@@ -126,5 +129,59 @@ describe('explanation language', () => {
     const { store } = await import('./books.ts');
 
     expect(store.explanationLanguage).toBe('en');
+  });
+});
+
+describe('server version', () => {
+  it('is fetched once and then kept', async () => {
+    const { store, BookStore } = await import('./books.ts');
+    fetchServerVersionMock.mockResolvedValue('0.7.0');
+
+    await BookStore.loadServerVersion();
+    await BookStore.loadServerVersion();
+
+    expect(store.serverVersion).toBe('0.7.0');
+    expect(fetchServerVersionMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('is fetched again after a failed attempt', async () => {
+    const { store, BookStore } = await import('./books.ts');
+    fetchServerVersionMock.mockResolvedValueOnce(null).mockResolvedValueOnce('0.7.0');
+
+    await BookStore.loadServerVersion();
+    expect(store.serverVersion).toBeNull();
+    await BookStore.loadServerVersion();
+
+    expect(store.serverVersion).toBe('0.7.0');
+  });
+
+  it('is forgotten when the server URL changes, but not when it stays the same', async () => {
+    const { store, BookStore } = await import('./books.ts');
+    fetchServerVersionMock.mockResolvedValue('0.7.0');
+    BookStore.saveServerUrl('http://first.test');
+    await BookStore.loadServerVersion();
+
+    BookStore.saveServerUrl('http://first.test/');
+    expect(store.serverVersion).toBe('0.7.0');
+    BookStore.saveServerUrl('http://second.test');
+
+    expect(store.serverVersion).toBeUndefined();
+  });
+
+  it('ignores an answer from a server that is no longer the configured one', async () => {
+    const { store, BookStore } = await import('./books.ts');
+    let answer: (version: string) => void = () => {};
+    fetchServerVersionMock.mockReturnValue(
+      new Promise<string>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const loading = BookStore.loadServerVersion();
+    BookStore.saveServerUrl('http://second.test');
+    answer('0.7.0');
+    await loading;
+
+    expect(store.serverVersion).toBeUndefined();
   });
 });

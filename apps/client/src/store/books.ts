@@ -14,6 +14,7 @@ import type { SectionItem, TocEntry, Note } from '../lib/book';
 import { BookFilesDB, ProgressDB } from '../lib/polka-db.ts';
 import {
   fetchAiProviders,
+  fetchServerVersion,
   fetchSMBConfig,
   saveSMBConfig as saveSMBConfigApi,
   deleteSMBConfig as deleteSMBConfigApi,
@@ -61,22 +62,39 @@ try {
   // localStorage unavailable — nothing to clean up
 }
 
-const [store, setStore] = createStore({
+interface PolkaStore {
+  books: Book[];
+  smbStatus: SMBConfigSummary | null;
+  serverUrl: string;
+  explanationLanguage: ExplanationLanguageCode;
+  aiProvider: AiProviderCode;
+  availableAiProviders: AiProviderCode[] | null;
+  serverVersion: string | null | undefined;
+  sections: Record<string, SectionItem[]>;
+  toc: Record<string, TocEntry[]>;
+  notes: Record<string, Record<string, Note>>;
+  images: Record<string, Record<string, string>>;
+}
+
+const [store, setStore] = createStore<PolkaStore>({
   books: load<Book[]>(BOOKS_KEY, []),
   // Populated asynchronously from the server via BookStore.loadSMBStatus() —
   // never persisted client-side, so the NAS password never touches localStorage.
-  smbStatus: null as SMBConfigSummary | null,
+  smbStatus: null,
   serverUrl: load<string>(SERVER_URL_KEY, ''),
   explanationLanguage: loadExplanationLanguage(),
   aiProvider: loadAiProvider(),
   // null until the server has answered. The Chat icon and the AI provider
   // setting depend on it. Never persisted, like smbStatus.
-  availableAiProviders: null as AiProviderCode[] | null,
-  sections: {} as Record<string, SectionItem[]>,
-  toc: {} as Record<string, TocEntry[]>,
-  notes: {} as Record<string, Record<string, Note>>,
+  availableAiProviders: null,
+  // undefined until the server has answered, null when it couldn't be reached.
+  // Never persisted: the server can be updated between launches.
+  serverVersion: undefined,
+  sections: {},
+  toc: {},
+  notes: {},
   // Book image data URLs keyed by book id, then by image id.
-  images: {} as Record<string, Record<string, string>>,
+  images: {},
 });
 
 export { store, setStore };
@@ -172,6 +190,14 @@ export class BookStore {
     }
   }
 
+  static #setServerUrl(serverUrl: string): void {
+    if (serverUrl === store.serverUrl) {
+      return;
+    }
+    // The known version belongs to the previous server.
+    setStore({ serverUrl, serverVersion: undefined });
+  }
+
   static saveServerUrl(url: string): void {
     const trimmed = url.trim().replace(/\/+$/, '');
     try {
@@ -179,7 +205,7 @@ export class BookStore {
     } catch (error) {
       console.error('[saveServerUrl] Failed to save server URL to local storage:', error);
     }
-    setStore('serverUrl', trimmed);
+    BookStore.#setServerUrl(trimmed);
   }
 
   static deleteServerUrl(): void {
@@ -188,7 +214,7 @@ export class BookStore {
     } catch (error) {
       console.error('[deleteServerUrl] Failed to delete server URL from local storage:', error);
     }
-    setStore('serverUrl', '');
+    BookStore.#setServerUrl('');
   }
 
   static saveExplanationLanguage(language: ExplanationLanguageCode): void {
@@ -219,6 +245,21 @@ export class BookStore {
       return;
     }
     setStore('availableAiProviders', providers);
+  }
+
+  /** Fetches the version once per launch; only a failed attempt is retried. */
+  static async loadServerVersion(): Promise<void> {
+    if (store.serverVersion) {
+      return;
+    }
+    setStore('serverVersion', undefined);
+    const requestedServerUrl = store.serverUrl;
+    const version = await fetchServerVersion();
+    // The URL can change while the request is in flight, and this answer is then
+    // about the wrong server.
+    if (store.serverUrl === requestedServerUrl) {
+      setStore('serverVersion', version);
+    }
   }
 
   static async loadSMBStatus(): Promise<void> {

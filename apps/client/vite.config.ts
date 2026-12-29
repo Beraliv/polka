@@ -7,10 +7,12 @@ import packageJson from './package.json';
 // self-hosting alike, so the build can't tell them apart without this flag.
 const isDevVersion = process.env.POLKA_DEV === 'true';
 const iconName = isDevVersion ? 'icon-dev' : 'icon';
+const iconUrl = `/${iconName}.svg`;
 
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
+    __APP_ICON_URL__: JSON.stringify(iconUrl),
   },
   plugins: [
     solid(),
@@ -19,7 +21,7 @@ export default defineConfig({
       transformIndexHtml: () => [
         {
           tag: 'link',
-          attrs: { rel: 'icon', type: 'image/svg+xml', href: `/${iconName}.svg` },
+          attrs: { rel: 'icon', type: 'image/svg+xml', href: iconUrl },
           injectTo: 'head',
         },
       ],

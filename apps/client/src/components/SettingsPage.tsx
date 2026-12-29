@@ -1,11 +1,10 @@
-import { createEffect, createMemo, createSignal, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { useNavigate, useParams } from '@solidjs/router';
 import { ChevronLeftIcon } from './ChevronLeftIcon.tsx';
-import { HeartIcon } from './HeartIcon.tsx';
 import { SettingsMenu } from './SettingsMenu.tsx';
+import { AboutSettings } from './settings/AboutSettings.tsx';
 import { resolveSettingsPath, settingsNodePath, settingsRoot } from '../settings/tree.ts';
-import { fetchServerVersion } from '../lib/api';
 import { i18n } from '../i18n';
 
 export function SettingsPage() {
@@ -40,11 +39,6 @@ export function SettingsPage() {
     navigate(!nodes || nodes.length <= 1 ? '/' : settingsNodePath(nodes.slice(0, -1)));
   }
 
-  const [serverVersion, setServerVersion] = createSignal<string | null>(null);
-  onMount(() => {
-    void fetchServerVersion().then(setServerVersion);
-  });
-
   return (
     <div class="page">
       <div class="page-header">
@@ -67,25 +61,7 @@ export function SettingsPage() {
         <Show when={pageNode()}>{(node) => <Dynamic component={node().component} />}</Show>
 
         <Show when={isRoot()}>
-          <p class="app-version">
-            {i18n('settings.clientVersion', { version: __APP_VERSION__ })}
-            {serverVersion()
-              ? ' · ' + i18n('settings.serverVersion', { version: serverVersion()! })
-              : ''}
-          </p>
-          <p class="app-credit">
-            {i18n('settings.developedWith')} <HeartIcon /> {i18n('settings.developedBy')}
-          </p>
-          <p class="app-credit">
-            <a
-              class="app-credit-link"
-              href="https://github.com/Beraliv/polka"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {i18n('settings.githubLinkLabel')}
-            </a>
-          </p>
+          <AboutSettings />
         </Show>
       </div>
     </div>

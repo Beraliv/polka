@@ -43,9 +43,10 @@ Detailed specs live in [`specs/`](specs/) and are part of these guidelines. Read
 
 ## Versioning
 
-- **Each branch bumps the versions once.** The first branch commit that changes `apps/client` or `apps/server` (or `packages/shared`, which counts as both) bumps the `version` field of both apps' `package.json`. Later commits on the same branch leave the versions alone, however many changes stack up. Example: a branch with several stacked features goes `0.4.0` → `0.5.0`, not one bump per commit (`0.4.0` → `0.4.1` → `0.5.0` → `0.5.3`).
-- **Pick the bump by the branch as a whole:** minor if it adds a feature, patch if it only fixes. The two apps don't have to share a number.
-- **A branch that already bumped its versions is not bumped again**, even for new commits. Only a new branch, or a user request, starts another bump.
+- **Bump an app's version only when the branch makes a functional change to that app.** A functional change alters what the built app does or shows. Tests, comments, formatting and docs don't count. A change to only the client leaves the server's version alone, and the other way round, because every new version publishes a Docker image and self-hosters would get an update that does nothing. A change in `packages/shared` counts for each app whose behaviour it changes.
+- **Each branch bumps an app's version once**, in the `version` field of its `package.json`, in the first commit that makes a functional change to that app. Later commits on the same branch leave that version alone, however many changes stack up. Example: a branch with several stacked client features goes `0.4.0` → `0.5.0`, not one bump per commit (`0.4.0` → `0.4.1` → `0.5.0` → `0.5.3`).
+- **Pick each app's bump by the branch as a whole:** minor if it adds a feature to that app, patch if it only fixes. The two apps don't have to share a number.
+- **An app already bumped on the branch is not bumped again**, even for new commits. Only a new branch, or a user request, starts another bump.
 
 ## Git
 

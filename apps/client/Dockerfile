@@ -16,7 +16,9 @@ RUN pnpm install --frozen-lockfile --filter @polka/client...
 COPY packages/shared/src ./packages/shared/src
 COPY apps/client ./apps/client
 
-RUN pnpm --filter @polka/client build
+# "true" gives the build the dev icon; published images leave it unset
+ARG POLKA_DEV=
+RUN POLKA_DEV="$POLKA_DEV" pnpm --filter @polka/client build
 
 # Serve stage
 FROM nginx:alpine

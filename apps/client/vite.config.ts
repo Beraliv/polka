@@ -3,12 +3,27 @@ import solid from 'vite-plugin-solid';
 import { VitePWA } from 'vite-plugin-pwa';
 import packageJson from './package.json';
 
+// `docker compose up --build` makes a production build for local dev and for
+// self-hosting alike, so the build can't tell them apart without this flag.
+const isDevVersion = process.env.POLKA_DEV === 'true';
+const iconName = isDevVersion ? 'icon-dev' : 'icon';
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   plugins: [
     solid(),
+    {
+      name: 'polka-tab-icon',
+      transformIndexHtml: () => [
+        {
+          tag: 'link',
+          attrs: { rel: 'icon', type: 'image/svg+xml', href: `/${iconName}.svg` },
+          injectTo: 'head',
+        },
+      ],
+    },
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -20,8 +35,13 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: `${iconName}-192.png`, sizes: '192x192', type: 'image/png' },
+          {
+            src: `${iconName}-512.png`,
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
         ],
       },
       workbox: {

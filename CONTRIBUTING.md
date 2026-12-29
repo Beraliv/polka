@@ -25,6 +25,8 @@ Starts both containers:
 
 Docker Compose reads a `.env` file in the repo root automatically (see `.env.example`) — use it for `SMB_CONFIG_ENCRYPTION_KEY`, `ALLOWED_ORIGIN`, etc.
 
+Set `POLKA_DEV=true` in `.env` to build the client with an orange DEV icon in the browser tab and on the home screen, so it is easy to tell from your real Polka. An app already on the home screen may keep its old icon until you remove it and add it again.
+
 This isn't a hot-reloading dev server: after changing code, stop it (`Ctrl+C`) and re-run `docker compose up --build` to see the change. Tests and type checking below still run directly with the local Node install, not through Docker.
 
 ## Project structure

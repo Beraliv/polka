@@ -24,6 +24,8 @@ services:
     build:
       context: .
       dockerfile: apps/client/Dockerfile
+      args:
+        POLKA_DEV: "${POLKA_DEV:-}"
     ports:
       - "${CLIENT_PORT:-8080}:80"
     depends_on:
